@@ -50,6 +50,10 @@ const PlacedItemSchema = z.object({
   locked: z.boolean().optional(),
   mirrored: z.boolean().optional(),
   constraints: ConstraintsSchema.optional(),
+  // Optional since v1: a file without cuts reads as before.
+  cut: z.object({ kind: z.literal('wheel-arch'), min: Vec3Schema, max: Vec3Schema })
+    .refine((cut) => cut.min.every((value, axis) => value < cut.max[axis]), 'Empty cut')
+    .optional(),
 })
 
 const ConnectionSchema = z.object({

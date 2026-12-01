@@ -6,6 +6,8 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import type { EnclosureData, EnclosureDoor } from '../types'
 import { cargoFloorTop, visibleBodyBounds } from './geometry'
+import { buildBodyRelief } from './bodyRelief'
+import type { EnclosureBBox } from '../state/storeTypes'
 import { createEnclosureCutaway } from './enclosureCutaway'
 import { hydrateAnchorsAndHide } from '../io/anchors'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
@@ -37,6 +39,7 @@ export function Enclosure({ data }: Props) {
   const setRuntimeAnchors = useConfiguratorStore((s) => s.setRuntimeAnchors)
   const setEnclosureBBox = useConfiguratorStore((s) => s.setEnclosureBBox)
   const setInteriorBBox = useConfiguratorStore((s) => s.setInteriorBBox)
+  const setBodyRelief = useConfiguratorStore((s) => s.setBodyRelief)
   const xrayEnabled = useConfiguratorStore((s) => s.xrayEnabled)
   const doorsOpen = useConfiguratorStore((s) => s.doorsOpen)
   // All scene materials we mutate for xray (kept originals + freshly created
@@ -203,27 +206,38 @@ export function Enclosure({ data }: Props) {
       max: [box.max.x, box.max.y, box.max.z],
     })
     const interior = floor ? null : scene.getObjectByName('Body_interior')
+    // The cargo area, and what rises from its floor (wheel arches) read from
+    // the same model: products crossing it are reported, side panels can be
+    // cut to clear it.
+    const publishInterior = (cargo: EnclosureBBox) => {
+      setInteriorBBox(cargo)
+      setBodyRelief(buildBodyRelief(scene, cargo))
+    }
     if (data.dimensions) {
       // The cargo volume rests on the floor the model draws (a 12 mm plate in
       // the IVECO GLB), not on its lowest point: from Y = 0 products sank
       // into the floor.
       const [w, h, d] = data.dimensions
       const base = cargoFloorTop(scene, data.dimensions)
-      setInteriorBBox({ min: [-w / 2, base, -d / 2], max: [w / 2, Math.max(base, h), d / 2] })
+      publishInterior({ min: [-w / 2, base, -d / 2], max: [w / 2, Math.max(base, h), d / 2] })
     } else if (floor) {
       // A declared cargo floor bounds the cargo area: its footprint, from its
       // top up to the top of the model. Products stay above the floor and
       // inside the body outline instead of clipping through it.
-      setInteriorBBox({
+      publishInterior({
         min: [-floor.size[0] / 2, floor.y + floor.size[1] / 2, -floor.size[2] / 2],
         max: [floor.size[0] / 2, box.max.y, floor.size[2] / 2],
       })
     } else if (interior) {
       const ibox = new Box3().setFromObject(interior)
-      setInteriorBBox({
+      // `Body_interior` is a marker solid, not body: keep it out of the relief.
+      const shown = interior.visible
+      interior.visible = false
+      publishInterior({
         min: [ibox.min.x, ibox.min.y, ibox.min.z],
         max: [ibox.max.x, ibox.max.y, ibox.max.z],
       })
+      interior.visible = shown
       const existing = storeApi.getState().runtimeAnchors
       if (existing.length === 0) {
         const inset = 0.15
@@ -268,12 +282,14 @@ export function Enclosure({ data }: Props) {
       }
     } else {
       setInteriorBBox(null)
+      setBodyRelief(null)
     }
     return () => {
       setEnclosureBBox(null)
       setInteriorBBox(null)
+      setBodyRelief(null)
     }
-  }, [scene, data.scale, floor, setEnclosureBBox, setInteriorBBox, setRuntimeAnchors, data.dimensions, storeApi])
+  }, [scene, data.scale, floor, setEnclosureBBox, setInteriorBBox, setBodyRelief, setRuntimeAnchors, data.dimensions, storeApi])
 
   // Build view-only wall indices after scale, lift, markers and bounds are ready.
   useEffect(() => {

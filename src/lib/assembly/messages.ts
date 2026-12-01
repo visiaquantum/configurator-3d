@@ -21,6 +21,8 @@ export type ValidationReason =
   | 'bay-not-allowed'
   | 'collision'
   | 'out-of-bounds'
+  | 'body-relief'
+  | 'body-relief-cut'
   | 'not-ready'
 
 /** Values a message interpolates; also exposed on the issue for translation. */
@@ -57,6 +59,8 @@ export const VALIDATION_MESSAGES_IT: Record<ValidationReason, (params: Validatio
   'bay-not-allowed': (p) => `Campata di ${Math.round(p.bayMm ?? 0)} mm non ammessa per ${p.catalogId} (ammesse: ${(p.allowedMm ?? []).map((mm) => `${Math.round(mm)} mm`).join(', ')})`,
   'collision': (p) => `Collisione non consentita tra ${p.catalogId} e ${p.otherCatalogId}`,
   'out-of-bounds': (p) => `Prodotto ${p.catalogId} fuori dal vano`,
+  'body-relief': (p) => `Prodotto ${p.catalogId} attraversa il passaruota`,
+  'body-relief-cut': (p) => `Il fianco ${p.catalogId} attraversa il passaruota: conferma il taglio o spostalo`,
   'not-ready': (p) => p.status ?? 'Dati non ancora pronti',
 }
 

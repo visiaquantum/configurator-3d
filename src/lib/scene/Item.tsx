@@ -10,7 +10,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { attachmentTargetIds, beginAttachment, chooseAttachmentTarget } from './attachment'
 import { attachmentMarkers, pickAttachmentMarker } from './addOnPoint'
 import type { AttachmentMarker } from './addOnPoint'
-import type { Anchor, ItemSnapPoint, PlacedItem, Vec3 } from '../types'
+import type { Anchor, ItemCut, ItemSnapPoint, PlacedItem, Vec3 } from '../types'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
 import { buildLocalCorners } from './itemRegistry'
 import { mirrorPairConstraint } from './mirrorPair'
@@ -22,7 +22,8 @@ import { commitConnectionPreview, resolveConnectionPreview } from './connectionP
 import type { ConnectionPreview } from './connectionPreview'
 import type { PreparedProductAsset } from './productAsset'
 import { anchoredBasePosition, dragClearance, finishItemMovement, pointerTurn, restoreLiveItems, snappedRotation } from './itemMovement'
-import { applyItemTint, disposeItemMaterials, enhanceItemMaterials, renderBothSides } from './itemMaterials'
+import { applyItemTint, disposeItemMaterials, enhanceItemMaterials, renderBothSides, setItemClipping } from './itemMaterials'
+import { cutClippingPlanes } from './bodyRelief'
 import { selectCanMove, selectCollisionBounds, selectFrozenIds, selectSelectionIds, selectTravellingMembers } from '../state/selectors'
 import { own } from '../util/record'
 
@@ -153,6 +154,29 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
     if (!originalColorsByClone.has(cloned)) originalColorsByClone.set(cloned, new Map())
     applyItemTint(cloned, originalColorsByClone.get(cloned)!, isAttachmentTarget ? 'attachment-target' : isOverlapping ? 'collision' : null)
   }, [cloned, isOverlapping, isAttachmentTarget])
+
+  // A confirmed cut (wheel arch) is clipped away. The planes are kept in the
+  // item's frame, where the technical drawings read them (`userData.cutPlanes`),
+  // and their world copies follow the group every frame, a drag included.
+  const cutKey = item.cut ? JSON.stringify(item.cut) : ''
+  const cutPlanes = useMemo(() => cutKey ? cutClippingPlanes(JSON.parse(cutKey) as ItemCut, colliderSize) : null, [cutKey, colliderSize])
+  const worldCutPlanes = useMemo(() => cutPlanes?.map((plane) => plane.clone()) ?? null, [cutPlanes])
+  const placeCutPlanes = () => {
+    if (!group || !cutPlanes || !worldCutPlanes) return
+    group.updateWorldMatrix(true, false)
+    cutPlanes.forEach((plane, index) => worldCutPlanes[index].copy(plane).applyMatrix4(group.matrixWorld))
+  }
+  /* eslint-disable react-hooks/immutability -- scene-graph nodes are mutable, see the transform sync below */
+  useLayoutEffect(() => {
+    if (!group) return
+    group.userData.cutPlanes = cutPlanes ?? undefined
+    placeCutPlanes()
+    setItemClipping(cloned, worldCutPlanes)
+    return () => setItemClipping(cloned, null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- placeCutPlanes reads the same three values
+  }, [group, cloned, cutPlanes, worldCutPlanes])
+  /* eslint-enable react-hooks/immutability */
+  useFrame(placeCutPlanes)
 
   const currentConnectionPreview = () => resolveConnectionPreview(storeApi.getState(), item.id)
 

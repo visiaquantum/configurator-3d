@@ -441,6 +441,29 @@ export interface ValidationContext {
   itemSnaps?: Record<string, ItemSnapPoint[]>
   itemRules?: Record<string, ItemRule[]>
   enclosureBounds?: { min: Vec3; max: Vec3 } | null
+  /** What rises from the cargo floor (wheel arches): products crossing it are reported. */
+  bodyRelief?: BodyRelief | null
+}
+
+/**
+ * Relief of the cargo floor as a height map: what rises from the floor inside
+ * the cargo area (wheel arches, steps), read from the enclosure GLB's
+ * upward-facing surfaces. Derived at load, never saved.
+ */
+export interface BodyRelief {
+  /** X/Z of the first cell's corner, metres. */
+  origin: [number, number]
+  /** Cell edge, metres. */
+  cell: number
+  /** Cells along X and along Z. */
+  columns: number
+  rows: number
+  /** Floor level the relief rises from, metres. */
+  floor: number
+  /** Top of the relief per cell (rows along Z of columns along X); NaN where the floor is clear. */
+  heights: Float32Array
+  /** Cells with relief. */
+  count: number
 }
 
 /** Opt-in local instrumentation; the host decides whether and where to send it. */
@@ -467,6 +490,20 @@ export interface ItemRule {
   params: Record<string, unknown>
 }
 
+/**
+ * A cut the product gets to clear the vehicle body, confirmed in the editor:
+ * the volume it removes is hidden in the scene and in the drawings, and the
+ * product no longer counts as crossing the body there. Bound to the pose it
+ * was confirmed at: moving or turning the item drops it.
+ */
+export interface ItemCut {
+  /** What the cut clears: a wheel arch (or any relief of the cargo floor). */
+  kind: 'wheel-arch'
+  /** Removed volume, metres, in the item's centred frame (origin at the body centre, item rotation). */
+  min: Vec3
+  max: Vec3
+}
+
 export interface PlacedItem {
   id: string
   catalogId: string
@@ -477,6 +514,8 @@ export interface PlacedItem {
    * rule axis (X or Z flip, derived from the GLB rule). */
   mirrored?: boolean
   constraints?: ItemConstraint[]
+  /** Cut confirmed to clear a wheel arch (see `ItemCut`). */
+  cut?: ItemCut
 }
 
 export interface ProjectMetadata {

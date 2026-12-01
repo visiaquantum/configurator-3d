@@ -3,6 +3,7 @@ import type { Camera, Object3D, Scene as ThreeScene, WebGLRenderer } from 'three
 import type {
   Anchor,
   AssemblyManifest,
+  BodyRelief,
   CatalogItem,
   Connection,
   ConfiguratorTelemetryEvent,
@@ -89,6 +90,8 @@ export interface SceneResources {
   enclosureBBox: EnclosureBBox | null
   /** AABB of the inner cargo area (`Body_interior` node) in world units, if available. */
   interiorBBox: EnclosureBBox | null
+  /** What rises from the cargo floor (wheel arches), read from the enclosure GLB; null until it loads. */
+  bodyRelief: BodyRelief | null
   /** Load failures keyed by `enclosure`, `product:<catalogId>` or item id. */
   assetErrors: Record<string, string>
   /** Live item groups of this configurator, for snap and overlap math. */
@@ -225,6 +228,7 @@ export interface ResourceActions {
   setRuntimeAnchors: (anchors: Anchor[]) => void
   setEnclosureBBox: (b: EnclosureBBox | null) => void
   setInteriorBBox: (b: EnclosureBBox | null) => void
+  setBodyRelief: (relief: BodyRelief | null) => void
   setCaptureRefs: (refs: CaptureRefs | null) => void
   setTelemetryListener: (listener: ((event: ConfiguratorTelemetryEvent) => void) | null) => void
   reportTelemetry: (event: ConfiguratorTelemetryEvent) => void

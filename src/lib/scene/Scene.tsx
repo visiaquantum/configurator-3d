@@ -69,6 +69,8 @@ export function Scene({ project, environmentUrl, theme = 'light' }: Props) {
     <Canvas
       data-cfg-canvas={canvasKey}
       camera={{ position: [5, 2.5, 5], fov: 45, near: 0.05, far: 150 }}
+      // Per-material clipping hides the part a confirmed cut removes (wheel arch).
+      onCreated={({ gl }) => { gl.localClippingEnabled = true }}
       onPointerMissed={(event) => {
         const state = storeApi.getState()
         // A Ctrl/Cmd+click in the void keeps the selection being built.

@@ -156,6 +156,8 @@ export type {
   AssemblySampleStep,
   ProjectCatalogRef,
   PlacedItem,
+  ItemCut,
+  BodyRelief,
   CatalogItem,
   MirrorPairOptions,
   Anchor,

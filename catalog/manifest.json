@@ -2255,6 +2255,52 @@
         "confirmed": false,
         "notes": "Rilievo parziale: pianale e ancoraggi dichiarati qui, da verificare sul furgone."
       }
+    },
+    {
+      "id": "citroen-jumpy2022l2h1",
+      "code": "CITROEN-JUMPY2022L2H1",
+      "label": "CITROËN · Jumpy L2H1",
+      "description": "Citroën Jumpy 2022 L2 H1, scansione 3D del furgone (vano di carico interno, fiancata destra), convertita da STL a 180.000 triangoli, in metri.",
+      "floor": {
+        "size": [
+          1.44,
+          0.01,
+          2.14
+        ],
+        "y": 0.529
+      },
+      "anchors": [
+        {
+          "id": "pavimento-dx",
+          "position": [
+            0.596,
+            0.534,
+            0.013
+          ],
+          "normal": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "id": "pavimento-sx",
+          "position": [
+            -0.612,
+            0.534,
+            0.009
+          ],
+          "normal": [
+            0,
+            1,
+            0
+          ]
+        }
+      ],
+      "review": {
+        "confirmed": false,
+        "notes": "Scansione raddrizzata e livellata sul pianale. Vano dal portellone alla paratia, larghezza alle pareti basse; pianale alla cima delle nervature. Ancoraggi sui due occhielli rilevati a metà vano. Porte posteriori aperte nella scansione, non animate."
+      }
     }
   ],
   "samples": [

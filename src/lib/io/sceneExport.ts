@@ -90,7 +90,7 @@ async function sceneBlob(s: ConfiguratorState, kind: Exclude<SceneExportKind, 'i
     if (roots.length === 0) throw new Error('No exportable geometry')
     return exportSceneGLB(roots)
   }
-  const issues = validateConfiguration(s.project, s.catalog, s.assemblyManifest, { itemSnaps: s.itemSnaps, itemRules: s.itemRules, itemSizes: s.itemSizes, enclosureBounds: s.interiorBBox })
+  const issues = validateConfiguration(s.project, s.catalog, s.assemblyManifest, { itemSnaps: s.itemSnaps, itemRules: s.itemRules, itemSizes: s.itemSizes, enclosureBounds: s.interiorBBox, bodyRelief: s.bodyRelief })
   if (hasBlockingIssues(issues)) {
     throw new Error('La configurazione contiene errori bloccanti: correggili prima di esportare la BOM/PDF')
   }

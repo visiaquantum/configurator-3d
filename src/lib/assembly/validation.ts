@@ -15,6 +15,7 @@ import type {
 } from '../types'
 import { DEFAULT_SNAP_TOLERANCE, connectorsCanMate, definitionFor } from './manifest'
 import { worldPoint, transformedBounds, rotateVector, normalsOppose } from '../scene/geometry'
+import { bodyBounds, cutWorldBounds, reliefCrossing } from '../scene/bodyRelief'
 import { mirrorScaleFor, snapsForItem } from '../scene/mating'
 import { pendingJoints } from './graph'
 import { validationIssue } from './messages'
@@ -328,6 +329,13 @@ export function validateConfiguration(
       if (invalid) issues.push(validationIssue('error', 'collision', 'collision', [a.id, b.id], { catalogId: a.catalogId, otherCatalogId: b.catalogId }))
     }
   }
+  if (context.bodyRelief?.count) {
+    for (const { item } of prepared) {
+      if (!bodyReliefCrossing(item, catalog, manifest, context, true)) continue
+      const reason = cuttableOnBody(manifest, item.catalogId) ? 'body-relief-cut' : 'body-relief'
+      issues.push(validationIssue('error', 'collision', reason, [item.id], { catalogId: item.catalogId }))
+    }
+  }
   if (context.enclosureBounds) {
     for (const { item, boxes } of prepared) {
       for (const bounds of boxes) {
@@ -344,6 +352,33 @@ export function validateConfiguration(
     }
   }
   return issues
+}
+
+/**
+ * Products that may be cut to clear the vehicle body: the side panels, the
+ * products the manifest seats on the vehicle by their base (`anchorPoints`).
+ */
+export function cuttableOnBody(manifest: AssemblyManifest | null | undefined, catalogId: string): boolean {
+  return !!definitionFor(manifest, catalogId)?.anchorPoints?.length
+}
+
+/**
+ * Where the cargo-floor relief (a wheel arch) rises into an item's body, as a
+ * world AABB, or null. With `afterCut`, what a confirmed cut clears does not
+ * count. The body box, not the colliders: these are tuned for products
+ * fitting into each other, a wheel arch meets the whole product.
+ */
+export function bodyReliefCrossing(
+  item: PlacedItem,
+  catalog: Record<string, CatalogItem>,
+  manifest: AssemblyManifest | null | undefined,
+  context: ValidationContext,
+  afterCut = false,
+): Bounds | null {
+  if (!context.bodyRelief?.count) return null
+  const size = productSize(item, catalog, manifest, context)
+  const cleared = afterCut && item.cut ? cutWorldBounds(item, item.cut, size) : null
+  return reliefCrossing(context.bodyRelief, bodyBounds(item, size), cleared)
 }
 
 export function hasBlockingIssues(issues: ValidationIssue[]): boolean {

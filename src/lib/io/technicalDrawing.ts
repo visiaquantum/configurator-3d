@@ -2,7 +2,7 @@ import {
   Box3, BufferGeometry, Color, DoubleSide, EdgesGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   OrthographicCamera, SRGBColorSpace, Scene, Vector2, WebGLRenderTarget,
 } from 'three'
-import type { Object3D, WebGLRenderer } from 'three'
+import type { Object3D, Plane, WebGLRenderer } from 'three'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
@@ -94,12 +94,12 @@ export function buildDrawingScene({ enclosureRoots, itemRoots, enclosureBounds, 
   const lineGeometries: LineSegmentsGeometry[] = []
   const cleanups: (() => void)[] = []
 
-  const add = (mesh: Mesh, geometry: BufferGeometry, lines: LineMaterial) => {
+  const add = (mesh: Mesh, geometry: BufferGeometry, lines: LineMaterial, faces: MeshBasicMaterial = fill) => {
     const edges = edgePositions(geometry)
     const segments = edges.length > 0 ? new LineSegmentsGeometry().setPositions(edges) : null
     if (segments) lineGeometries.push(segments)
     for (const matrix of worldMatrices(mesh)) {
-      const face = new Mesh(geometry, fill)
+      const face = new Mesh(geometry, faces)
       face.matrixAutoUpdate = false
       face.matrix.copy(matrix)
       scene.add(face)
@@ -115,13 +115,25 @@ export function buildDrawingScene({ enclosureRoots, itemRoots, enclosureBounds, 
   const itemBox = new Box3()
   for (const root of itemRoots) {
     root.updateWorldMatrix(true, true)
+    // A product cut on a wheel arch is drawn without the part it lost: its
+    // own copies of the materials, clipped by the planes the editor uses.
+    const cutPlanes = root.userData.cutPlanes as Plane[] | undefined
+    let faces = fill
+    let lines = itemLines
+    if (cutPlanes?.length) {
+      const clippingPlanes = cutPlanes.map((plane) => plane.clone().applyMatrix4(root.matrixWorld))
+      faces = fill.clone()
+      lines = itemLines.clone()
+      for (const material of [faces, lines]) Object.assign(material, { clippingPlanes, clipIntersection: true })
+      cleanups.push(() => { faces.dispose(); lines.dispose() })
+    }
     visibleMeshes(root, (mesh) => {
       const geometry = enclosureGeometryForExport(mesh.geometry)
       if (!geometry.boundingBox) geometry.computeBoundingBox()
       for (const matrix of worldMatrices(mesh)) {
         itemBox.union(geometry.boundingBox!.clone().applyMatrix4(matrix))
       }
-      add(mesh, geometry, itemLines)
+      add(mesh, geometry, lines, faces)
     })
   }
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
 import { selectAssemblyView, selectCanMove, selectEffectiveAnchors, selectJoints, selectSelectedItem, selectSelectionIds, selectTravellingMembers } from '../state/selectors'
@@ -20,7 +20,8 @@ import { snapStepPreview, stepItemSnap } from '../scene/snapStep'
 import { DistanceField } from './DistanceField'
 import { anchorAxisFields, formatCm } from './anchorDistance'
 import { handleShortcutKey } from '../state/shortcuts'
-import type { InspectorProps } from '../types'
+import type { InspectorProps, PlacedItem } from '../types'
+import { bodyCutPlan, confirmBodyCut, crossesBody, removeBodyCut } from '../scene/bodyCut'
 
 /**
  * Properties and actions of the selection. Floating over the scene inside the
@@ -87,6 +88,7 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
         <button className="cfg-icon-button" onClick={() => select(null)} aria-label="Deseleziona componente"><Icon name="close" size={16} /></button>
       </div>
       <div className="cfg-inspector-body">
+        <BodyCutSection key={item.id} view={state} item={item} editable={editable} />
         {(up || down) && <div className="cfg-snap-step">
           <span className="cfg-property-label">Scorri sui fori del fianco</span>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -132,6 +134,48 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
       </div>
     </section>
   )
+}
+
+/**
+ * A product across a wheel arch. A side panel can be cut on it: a first press
+ * says what happens, the second cuts it (with its twin when that crosses too)
+ * and locks the pair where it is. A cut panel can get its part back.
+ */
+function BodyCutSection({ view, item, editable }: { view: AssemblyView; item: PlacedItem; editable: boolean }) {
+  const storeApi = useConfiguratorStoreApi()
+  const [asking, setAsking] = useState(false)
+  const crossing = crossesBody(view, item.id)
+  if (!crossing && !item.cut) return null
+  if (!crossing && item.cut) {
+    const extent = item.cut.max.map((value, axis) => formatCm(value - item.cut!.min[axis])).join(' × ')
+    return <div className="cfg-body-cut" data-state="cut" role="status">
+      <b>Tagliato sul passaruota</b>
+      <p>La parte nel passaruota ({extent} cm) è nascosta e va tagliata sul prodotto.</p>
+      <button className="cfg-button" style={{ width: '100%' }} disabled={!editable} onClick={() => removeBodyCut(storeApi, item.id)}>Annulla taglio</button>
+    </div>
+  }
+  const plan = bodyCutPlan(view, item.id)
+  if (!plan) return <div className="cfg-body-cut" role="alert">
+    <b>Attraversa il passaruota</b>
+    <p>Spostalo fuori dal passaruota: solo i fianchi possono essere tagliati.</p>
+  </div>
+  const pair = plan.lockIds.length > 1
+  const both = plan.cuts.length > 1
+  return <div className="cfg-body-cut" role="alert">
+    <b>Il fianco attraversa il passaruota</b>
+    {!asking
+      ? <>
+        <p>Puoi tenerlo qui tagliandolo sul passaruota: viene {pair ? 'bloccato in posizione con il gemello' : 'bloccato in posizione'} e la parte che entra nel passaruota non si vede più.</p>
+        <button className="cfg-button cfg-primary" style={{ width: '100%' }} disabled={!editable} onClick={() => setAsking(true)}>Taglia sul passaruota…</button>
+      </>
+      : <>
+        <p>Confermi? {both ? 'I due fianchi saranno tagliati' : 'Il fianco sarà tagliato'} sul passaruota e {pair ? 'la coppia resterà bloccata' : 'resterà bloccato'} in questa posizione. Il taglio va riportato sul prodotto.</p>
+        <div className="cfg-body-cut-actions">
+          <button className="cfg-button cfg-primary" disabled={!editable} onClick={() => { confirmBodyCut(storeApi, item.id); setAsking(false) }}>Conferma taglio e blocca</button>
+          <button className="cfg-button" onClick={() => setAsking(false)}>Annulla</button>
+        </div>
+      </>}
+  </div>
 }
 
 /** The lock button: a part held by the vehicle is locked in it with its twin; any other with what moves with it. */

@@ -107,6 +107,7 @@ export const selectAssemblyView = (state: ConfiguratorState) => ({
   itemSizes: state.itemSizes,
   interiorBBox: state.interiorBBox,
   enclosureBBox: state.enclosureBBox,
+  bodyRelief: state.bodyRelief,
   assetErrors: state.assetErrors,
   itemRegistry: state.itemRegistry,
   attachment: state.attachment,

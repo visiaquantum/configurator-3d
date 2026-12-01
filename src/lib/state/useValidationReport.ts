@@ -16,7 +16,7 @@ const sameReport = (a: ValidationIssue[], b: ValidationIssue[]) => a.length === 
  */
 export function useValidationReport(storeApi: ConfiguratorStore, onValidationChange?: (issues: ValidationIssue[]) => void) {
   const inputs = useConfiguratorStore(useShallow((s) => [
-    s.project, s.catalog, s.assemblyManifest, s.itemSnaps, s.itemRules, s.itemSizes, s.interiorBBox, s.enclosureBBox,
+    s.project, s.catalog, s.assemblyManifest, s.itemSnaps, s.itemRules, s.itemSizes, s.interiorBBox, s.enclosureBBox, s.bodyRelief,
     s.captureRefs, s.loadingCatalog, s.loadingManifest, s.catalogError, s.manifestError, s.assetErrors,
   ]))
   const listener = useRef(onValidationChange)

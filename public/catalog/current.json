@@ -1,15 +1,15 @@
 {
-  "revision": "rev-e2d5efa65e27",
-  "index": "revisions/rev-e2d5efa65e27/index.json",
-  "manifest": "revisions/rev-e2d5efa65e27/manifest.json",
-  "report": "revisions/rev-e2d5efa65e27/report.json",
-  "publishedAt": "2026-11-19T10:59:40.462Z",
+  "revision": "rev-56bf5fc2ad0d",
+  "index": "revisions/rev-56bf5fc2ad0d/index.json",
+  "manifest": "revisions/rev-56bf5fc2ad0d/manifest.json",
+  "report": "revisions/rev-56bf5fc2ad0d/report.json",
+  "publishedAt": "2026-12-01T13:23:32.719Z",
   "summary": {
     "products": 19,
-    "enclosures": 3,
+    "enclosures": 4,
     "samples": 6,
     "errors": 0,
     "warnings": 98,
-    "confirmations": 22
+    "confirmations": 23
   }
 }

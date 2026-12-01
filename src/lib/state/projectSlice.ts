@@ -9,9 +9,12 @@ import type { GetState, ItemPatches, ProjectCommands, ProjectState, SetState } f
 
 const HISTORY_LIMIT = 50
 
+// A lock holds the pose: its own flag and a cut, which leaves the pose alone, stay editable.
+const LOCK_FREE_KEYS = new Set(['locked', 'cut'])
+
 function canPatchItem(item: PlacedItem, patch: Partial<PlacedItem>): boolean {
   if (patch.id !== undefined && patch.id !== item.id) throw new Error('L’ID item non può cambiare')
-  if (item.locked && !(Object.keys(patch).length === 1 && patch.locked === false)) return false
+  if (item.locked && !Object.keys(patch).every((key) => LOCK_FREE_KEYS.has(key))) return false
   return !(item.constraints ?? []).some((constraint) => {
     if (constraint.type !== 'lockAxis' || !constraint.axis) return false
     const index = constraint.axis === 'x' ? 0 : constraint.axis === 'y' ? 1 : 2

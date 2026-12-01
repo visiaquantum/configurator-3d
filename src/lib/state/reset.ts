@@ -46,6 +46,7 @@ export const enclosureChangeReset = {
   runtimeAnchors: [],
   enclosureBBox: null,
   interiorBBox: null,
+  bodyRelief: null,
   cameraPreset: null,
   cameraProjection: 'perspective',
 } satisfies Partial<ConfiguratorState>

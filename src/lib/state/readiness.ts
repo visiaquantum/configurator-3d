@@ -26,6 +26,7 @@ export function configurationStatus(state: ConfiguratorState) {
 export function validationForState(state: ConfiguratorState): ValidationIssue[] {
   const issues = validateConfiguration(state.project, state.catalog, state.assemblyManifest, {
     itemSnaps: state.itemSnaps, itemRules: state.itemRules, itemSizes: state.itemSizes, enclosureBounds: state.interiorBBox,
+    bodyRelief: state.bodyRelief,
   })
   const status = configurationStatus(state)
   if (state.project && !status.ready) issues.unshift(validationIssue('error', 'incomplete-data', 'not-ready', [], { status: status.message }))

@@ -1,4 +1,4 @@
-import type { Material, Object3D } from 'three'
+import type { Material, Object3D, Plane } from 'three'
 import { Color, DoubleSide, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from 'three'
 
 // Tuning for item reflections. Picks up the scene Environment HDR so items
@@ -83,6 +83,23 @@ export function applyItemTint(root: Object3D, originals: Map<MeshStandardMateria
       const original = originals.get(m)!
       if (tint) m.color.copy(original).lerp(TINTS[tint].color, TINTS[tint].amount)
       else m.color.copy(original)
+    }
+  })
+}
+
+/**
+ * Clip the per-instance materials of a cloned item: what lies on the clipped
+ * side of every plane (world space) is not drawn. `null` draws it whole. A
+ * program is rebuilt only when the number of planes changes.
+ */
+export function setItemClipping(root: Object3D, planes: Plane[] | null) {
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return
+    for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+      const material = m as Material
+      if ((material.clippingPlanes?.length ?? 0) !== (planes?.length ?? 0)) material.needsUpdate = true
+      material.clippingPlanes = planes
+      material.clipIntersection = true
     }
   })
 }

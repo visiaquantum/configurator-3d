@@ -52,6 +52,13 @@ ${themeStyles}
 .cfg-confirm-attachment { width: 100%; margin-top: 14px; }
 .cfg-point-list button[aria-pressed=true] { border-color: var(--cfg-accent); background: var(--cfg-accent-soft); }
 .cfg-snap-step small { display: block; color: var(--cfg-text-muted); font-size: 11px; margin-top: 8px; }
+.cfg-body-cut { border: 1px solid var(--cfg-warning-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.cfg-body-cut[data-state=cut] { border-color: var(--cfg-line); }
+.cfg-body-cut b { display: block; font-size: 12px; color: var(--cfg-warning); }
+.cfg-body-cut[data-state=cut] b { color: var(--cfg-text-secondary); }
+.cfg-body-cut p { margin: 4px 0 10px; color: var(--cfg-text-muted); font-size: 12px; line-height: 1.5; }
+.cfg-body-cut .cfg-body-cut-actions { display: flex; gap: 8px; }
+.cfg-body-cut .cfg-body-cut-actions button { flex: 1; }
 @media (pointer: coarse) { .cfg-attachment-panel button, .cfg-inspector button, .cfg-point-list summary { min-height: 44px; touch-action: manipulation; } }
 .cfg-point-list summary { cursor: pointer; padding: 4px 0; }
 .cfg-point-list > div { max-height: 160px; overflow: auto; display: grid; gap: 4px; margin-top: 10px; }

@@ -25,6 +25,7 @@ export function createResourceSlice(set: SetState, get: GetState): SceneResource
     runtimeAnchors: [],
     enclosureBBox: null,
     interiorBBox: null,
+    bodyRelief: null,
     assetErrors: {},
     itemRegistry: createItemRegistry(),
     captureRefs: null,
@@ -94,6 +95,7 @@ export function createResourceSlice(set: SetState, get: GetState): SceneResource
     setRuntimeAnchors: (anchors) => set({ runtimeAnchors: anchors }),
     setEnclosureBBox: (b) => set({ enclosureBBox: b }),
     setInteriorBBox: (b) => set({ interiorBBox: b }),
+    setBodyRelief: (relief) => set({ bodyRelief: relief }),
     setCaptureRefs: (refs) => set({ captureRefs: refs }),
     setTelemetryListener: (listener) => set({ telemetryListener: listener }),
     reportTelemetry: (event) => {
