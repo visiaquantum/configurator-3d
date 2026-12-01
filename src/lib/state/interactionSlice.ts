@@ -1,5 +1,6 @@
 import type { ValidationIssue } from '../types'
-import { endAttachment, gestureReset, readOnlyReset } from './reset'
+import { endAttachment, gestureReset, readOnlyReset, selectionReset, seriesReset } from './reset'
+import { selectSelectionIds } from './selectors'
 import type { DerivedState, GetState, InteractionActions, InteractionState, SetState } from './storeTypes'
 
 /** Items a blocking collision or containment error points at; drives the red tint. */
@@ -17,6 +18,9 @@ const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b
 export function createInteractionSlice(set: SetState, get: GetState): InteractionState & DerivedState & InteractionActions {
   return {
     selectedId: null,
+    selectedIds: [],
+    clipboard: null,
+    seriesDraft: null,
     attachment: null,
     interactionNotice: null,
     gizmoMode: 'translate',
@@ -36,7 +40,25 @@ export function createInteractionSlice(set: SetState, get: GetState): Interactio
     validationIssues: [],
     overlappingIds: new Set<string>(),
 
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set(id ? { selectedId: id, selectedIds: [id] } : selectionReset),
+
+    toggleSelected: (id) => set((state) => {
+      if (!state.project?.items.some((item) => item.id === id)) return state
+      const current = selectSelectionIds(state)
+      if (!current.includes(id)) return { selectedId: id, selectedIds: [...current, id] }
+      const rest = current.filter((entry) => entry !== id)
+      return { selectedId: rest[rest.length - 1] ?? null, selectedIds: rest }
+    }),
+
+    selectMany: (ids) => set(() => {
+      const unique = [...new Set(ids)]
+      return unique.length ? { selectedId: unique[0], selectedIds: unique } : selectionReset
+    }),
+
+    setSeriesDraft: (draft) => set((state) => {
+      if (!draft) return state.seriesDraft ? seriesReset : state
+      return state.readOnly ? state : { ...endAttachment(state), seriesDraft: draft }
+    }),
 
     setAttachment: (attachment) => set((state) => {
       if (attachment) return state.readOnly ? {} : { attachment }
@@ -53,8 +75,9 @@ export function createInteractionSlice(set: SetState, get: GetState): Interactio
     setWalkMode: (v) => set((state) => ({
       ...endAttachment(state),
       ...gestureReset,
+      ...seriesReset,
       walkMode: v,
-      ...(v ? { cameraProjection: 'perspective', cameraPreset: null, selectedId: null } : {}),
+      ...(v ? { cameraProjection: 'perspective', cameraPreset: null, ...selectionReset } : {}),
     })),
 
     setXrayEnabled: (v) => set({ xrayEnabled: v }),

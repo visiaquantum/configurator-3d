@@ -7,7 +7,9 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { TransformControls } from '@react-three/drei'
 import { useShallow } from 'zustand/react/shallow'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { attachmentPoints, attachmentTargetIds, beginAttachment, selectAttachmentPoint, chooseAttachmentTarget } from './attachment'
+import { attachmentTargetIds, beginAttachment, chooseAttachmentTarget } from './attachment'
+import { attachmentMarkers, pickAttachmentMarker } from './addOnPoint'
+import type { AttachmentMarker } from './addOnPoint'
 import type { Anchor, ItemSnapPoint, PlacedItem, Vec3 } from '../types'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
 import { buildLocalCorners } from './itemRegistry'
@@ -15,13 +17,13 @@ import { mirrorPairConstraint } from './mirrorPair'
 import { mirrorScaleFor, mirrorSnapPoints } from './mating'
 import { dragPlaneFor, dragPlaneHit, followAssemblyLive, holdInSeat, keepAssemblyInside, placeDraggedItem, separateFreePart } from './liveDrag'
 import type { VertexSnapLock } from './liveDrag'
-import { assemblyMembers, hasJoints, jointsOf } from '../assembly/graph'
+import { hasJoints, jointsOf } from '../assembly/graph'
 import { commitConnectionPreview, resolveConnectionPreview } from './connectionPreview'
 import type { ConnectionPreview } from './connectionPreview'
 import type { PreparedProductAsset } from './productAsset'
 import { anchoredBasePosition, dragClearance, finishItemMovement, pointerTurn, restoreLiveItems, snappedRotation } from './itemMovement'
 import { applyItemTint, disposeItemMaterials, enhanceItemMaterials, renderBothSides } from './itemMaterials'
-import { selectCanMove, selectCollisionBounds, selectFrozenIds } from '../state/selectors'
+import { selectCanMove, selectCollisionBounds, selectFrozenIds, selectSelectionIds, selectTravellingMembers } from '../state/selectors'
 import { own } from '../util/record'
 
 interface Props {
@@ -90,9 +92,16 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
   const isSelected = useConfiguratorStore((s) => s.selectedId === item.id)
   const attachmentOpen = useConfiguratorStore((s) => !!s.attachment)
   const isAttachmentTarget = useConfiguratorStore((s) => s.attachment?.hoveredItemId === item.id || s.attachment?.targetItemId === item.id)
-  const showsSourcePoints = useConfiguratorStore((s) => s.attachment?.stage === 'source' && s.attachment.sourceItemId === item.id)
-  const targetPointsFor = useConfiguratorStore(useShallow((s) => s.attachment?.stage === 'point' && s.attachment.targetItemId === item.id && s.attachment.sourcePointId
-    ? { itemId: s.attachment.sourceItemId, pointId: s.attachment.sourcePointId } : null))
+  // Points drawn on this item for the current attachment stage, dimmed where unusable.
+  const markerStage = useConfiguratorStore(useShallow((s) => {
+    const a = s.attachment
+    if (!a) return null
+    if ((a.stage === 'source' || a.stage === 'hole' || a.stage === 'product') && a.sourceItemId === item.id) return { stage: a.stage, point: a.sourcePointId ?? null, side: a.holeSide ?? null }
+    return a.stage === 'point' && a.targetItemId === item.id && a.sourcePointId ? { stage: a.stage, point: a.sourcePointId } : null
+  }))
+  // Also selected, next to the primary selection (Ctrl/Cmd+click).
+  const inSelection = useConfiguratorStore((s) => s.selectedId !== item.id && selectSelectionIds(s).includes(item.id))
+  const seriesOpen = useConfiguratorStore((s) => !!s.seriesDraft)
   const gizmoMode = useConfiguratorStore((s) => s.gizmoMode)
   const setDraggingItemId = useConfiguratorStore((s) => s.setDraggingItemId)
   // One boolean per item: the frozen set is computed once per project snapshot.
@@ -238,7 +247,7 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
 
   const followersOf = (): ReadonlySet<string> => {
     const s = storeApi.getState()
-    const members = s.project ? assemblyMembers(s.project.items, jointsOf(s.project), item.id) : new Set<string>()
+    const members = selectTravellingMembers(s, item.id)
     members.delete(item.id)
     return members
   }
@@ -253,7 +262,9 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
     if (e.button !== 0) return
     if (storeApi.getState().walkMode) return
     e.stopPropagation()
-    if (storeApi.getState().attachment) return
+    if (storeApi.getState().attachment || storeApi.getState().seriesDraft) return
+    // Ctrl/Cmd+click adds the item to the selection, or takes it out; it never drags.
+    if (e.ctrlKey || e.metaKey) { storeApi.getState().toggleSelected(item.id); return }
     if (!isSelected) select(item.id)
     if (readOnly) return
     if (!group) return
@@ -392,18 +403,18 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
             <primitive object={cloned} dispose={null} />
           </group>
         </group>
-        {(isSelected || isAttachmentTarget) && (!readOnly || isLocked) && (
+        {(isSelected || inSelection || isAttachmentTarget) && (!readOnly || isLocked || inSelection) && (
           <mesh userData={{ configuratorHelper: true }}>
             <boxGeometry
               args={[colliderSize[0] * 1.05, colliderSize[1] * 1.05, colliderSize[2] * 1.05]}
             />
             <meshBasicMaterial
               wireframe
-              color={isAttachmentTarget ? '#36d6ff' : isLocked ? '#8fa3bf' : isOverlapping ? '#ff4040' : snappedAnchor ? '#33ff88' : '#ffcc33'}
+              color={isAttachmentTarget ? '#36d6ff' : inSelection ? '#ff9f1c' : isLocked ? '#8fa3bf' : isOverlapping ? '#ff4040' : snappedAnchor ? '#33ff88' : '#ffcc33'}
             />
           </mesh>
         )}
-        {!isSelected && isOverlapping && (
+        {!isSelected && !inSelection && isOverlapping && (
           <mesh userData={{ configuratorHelper: true }}>
             <boxGeometry
               args={[colliderSize[0] * 1.05, colliderSize[1] * 1.05, colliderSize[2] * 1.05]}
@@ -411,11 +422,10 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
             <meshBasicMaterial wireframe color="#ff4040" />
           </mesh>
         )}
-        {showsSourcePoints && <SnapPointMarkers points={attachmentPoints(storeApi.getState(), item.id)} interactive />}
-        {targetPointsFor && <SnapPointMarkers points={attachmentPoints(storeApi.getState(), item.id, targetPointsFor)} interactive />}
+        {markerStage && <SnapPointMarkers markers={attachmentMarkers(storeApi.getState(), item.id)} interactive={markerStage.stage !== 'product'} />}
       </group>
 
-      {isSelected && group && !readOnly && !attachmentOpen && (
+      {isSelected && group && !readOnly && !attachmentOpen && !seriesOpen && (
         <TransformControls
           object={group as Object3D}
           mode={gizmoMode}
@@ -483,25 +493,27 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
  * each. The instance count is baked into the buffer at construction, so the
  * `key` forces a fresh mesh whenever it changes.
  */
-function SnapPointMarkers({ points, interactive = false }: { points: ItemSnapPoint[]; interactive?: boolean }) {
+function SnapPointMarkers({ markers, interactive = false }: { markers: AttachmentMarker[]; interactive?: boolean }) {
   const store = useConfiguratorStoreApi()
   const ref = useRef<InstancedMesh>(null)
-  const hovered = useConfiguratorStore((state) => state.attachment?.selectedPointId ?? state.attachment?.hoveredPointId)
+  const hovered = useConfiguratorStore((state) => state.attachment?.selectedPointId ?? state.attachment?.hoveredPointId ??
+    (state.attachment?.stage === 'product' ? state.attachment.sourcePointId : undefined))
   const touch = useRef(typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
   const pressed = useRef<{ x: number; y: number } | null>(null)
+  const points = useMemo(() => markers.map((marker) => marker.point), [markers])
 
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
     const m = new Matrix4()
-    points.forEach((p, i) => {
+    markers.forEach(({ point: p, usable }, i) => {
       m.makeTranslation(p.position[0], p.position[1], p.position[2])
       mesh.setMatrixAt(i, m)
-      mesh.setColorAt(i, new Color(p.id === hovered ? '#ffffff' : '#25cef4'))
+      mesh.setColorAt(i, new Color(p.id === hovered ? (usable ? '#ffffff' : '#ff8a9a') : usable ? '#25cef4' : '#56606e'))
     })
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }, [points, hovered])
+  }, [markers, hovered])
 
   const { camera, gl } = useThree()
   const pointAt = (event: ThreeEvent<PointerEvent> | ThreeEvent<MouseEvent>) => {
@@ -510,12 +522,14 @@ function SnapPointMarkers({ points, interactive = false }: { points: ItemSnapPoi
     const rect = gl.domElement.getBoundingClientRect()
     let best = (touch.current ? 24 : 14) ** 2
     let chosen: ItemSnapPoint | undefined
-    for (const point of points) {
+    let chosenUsable = false
+    for (const { point, usable } of markers) {
       const v = mesh.localToWorld(new Vector3(...point.position)).project(camera)
       if (v.z < -1 || v.z > 1) continue
       const distance = (rect.left + (v.x + 1) * rect.width / 2 - event.clientX) ** 2 +
         (rect.top + (1 - v.y) * rect.height / 2 - event.clientY) ** 2
-      if (distance < best) { best = distance; chosen = point }
+      // A usable point wins over a dimmed one at the same spot.
+      if (distance < best || (distance <= best + 1e-6 && usable && !chosenUsable)) { best = distance; chosen = point; chosenUsable = usable }
     }
     return chosen
   }
@@ -534,8 +548,8 @@ function SnapPointMarkers({ points, interactive = false }: { points: ItemSnapPoi
     const last = written.current
     if (last && last.points === points && last.hovered === hovered && Math.abs(last.radius - radius) <= radius * 0.01) return
     written.current = { radius, hovered, points }
-    points.forEach((point, index) => {
-      const r = radius * (point.id === hovered ? 1.3 : 1)
+    markers.forEach(({ point, usable }, index) => {
+      const r = radius * (point.id === hovered ? 1.3 : 1) * (usable ? 1 : 0.7)
       _markerMatrix.makeScale(r, r, r).setPosition(...point.position)
       mesh.setMatrixAt(index, _markerMatrix)
     })
@@ -579,7 +593,7 @@ function SnapPointMarkers({ points, interactive = false }: { points: ItemSnapPoi
         const start = pressed.current
         pressed.current = null
         if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return
-        if (point) selectAttachmentPoint(store, point.id)
+        if (point) pickAttachmentMarker(store, point.id)
       } : undefined}
     >
       <sphereGeometry args={[interactive ? 1 : SNAP_POINT_MARKER_RADIUS, 12, 8]} />

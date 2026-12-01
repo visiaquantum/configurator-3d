@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-export type IconName = 'cube' | 'link' | 'close' | 'arrow' | 'back' | 'focus' | 'rotate' | 'trash' | 'plus' | 'download' | 'save' | 'undo' | 'redo' | 'eye' | 'grid' | 'check' | 'search' | 'folder' | 'layers' | 'sun' | 'moon' | 'lock' | 'unlock'
+export type IconName = 'cube' | 'link' | 'close' | 'arrow' | 'back' | 'focus' | 'rotate' | 'trash' | 'plus' | 'download' | 'save' | 'undo' | 'redo' | 'eye' | 'grid' | 'check' | 'search' | 'folder' | 'layers' | 'sun' | 'moon' | 'lock' | 'unlock' | 'copy' | 'paste' | 'series'
 
 const paths: Record<IconName, React.ReactNode> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></>,
@@ -26,6 +26,9 @@ const paths: Record<IconName, React.ReactNode> = {
   layers: <><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5" /></>,
   lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   unlock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.6-1.7" /></>,
+  copy: <><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
+  paste: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V2.5h6V4M9 11h6M9 15h4" /></>,
+  series: <><rect x="4" y="3" width="16" height="4" rx="1" /><rect x="4" y="10" width="16" height="4" rx="1" /><rect x="4" y="17" width="16" height="4" rx="1" /></>,
 }
 
 export function Icon({ name, size = 18, style }: { name: IconName; size?: number; style?: CSSProperties }) {

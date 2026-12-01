@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Configurator3D,
   buildCatalogFromIndex,
@@ -8,11 +8,13 @@ import {
   loadCatalogRevision,
   parseProject,
   productCompatibility,
+  selectSelectionIds,
   serializeProject,
   ProjectParseError,
   useConfiguratorStore,
   useConfiguratorStoreApi,
   Icon,
+  Inspector,
   themeStyles,
 } from './lib'
 import type {
@@ -110,7 +112,9 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   const fileRef = useRef<HTMLInputElement>(null)
   const projectCount = useRef(0)
   const selectedId = useConfiguratorStore((s) => s.selectedId)
+  const selectionCount = useConfiguratorStore((s) => selectSelectionIds(s).length)
   const attachment = useConfiguratorStore((s) => s.attachment)
+  const seriesOpen = useConfiguratorStore((s) => !!s.seriesDraft)
   const project = useConfiguratorStore((s) => s.project)
   const selected = project?.items.find((item) => item.id === selectedId)
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
@@ -119,6 +123,20 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   const enclosure = useMemo(() => initialVehicle?.enclosure ?? { glbUrl: '' }, [initialVehicle])
   const vehicle = vehicles.find((entry) => entry.id === project?.catalog?.enclosureId) ??
     vehicles.find((entry) => entry.enclosure.glbUrl === project?.enclosure.glbUrl) ?? initialVehicle
+
+  // The sidebar shows the selection's panel; the catalogue stays one click
+  // away. Every new selection brings the panel back.
+  // Another part opens at the top of its panel.
+  const [catalogOnTop, setCatalogOnTop] = useState(false)
+  const selectionPanel = useRef<HTMLDivElement>(null)
+  useEffect(() => storeApi.subscribe((state, previous) => {
+    if (state.selectedId !== previous.selectedId) setCatalogOnTop(false)
+  }), [storeApi])
+  // After the render that shows the panel: a hidden one does not scroll.
+  useLayoutEffect(() => { selectionPanel.current?.scrollTo({ top: 0 }) }, [selectedId])
+  // During an attachment or a series the guide over the scene owns the selection.
+  const canInspect = !!selected && !attachment && !seriesOpen
+  const inspecting = canInspect && !catalogOnTop
 
   const compatible = useMemo(() => new Set(selected ? compatibleCatalogIds(manifest, selected.catalogId) : []), [manifest, selected])
   const newProject = useCallback((next: CatalogEnclosure | undefined = vehicle): ProjectData => {
@@ -232,10 +250,19 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           <div className="app-viewport-heading"><span><Icon name="cube" size={15} />Area di progettazione</span>
             <select className="app-vehicle-select" aria-label="Veicolo" value={vehicle?.id ?? ''} onChange={(event) => handleVehicle(event.target.value)}>{vehicles.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select>
           </div>
-          <div className="app-canvas"><Configurator3D ref={cfg} theme={theme} enclosure={enclosure} projectId="allestimento" metadata={PROJECT_METADATA} catalog={items} assemblyManifest={manifest} environmentUrl="/hdr/empty_warehouse_01_4k.hdr" onSave={(value) => setSavedJson(serializeProject(value))} /></div>
+          <div className="app-canvas"><Configurator3D ref={cfg} theme={theme} enclosure={enclosure} projectId="allestimento" metadata={PROJECT_METADATA} catalog={items} assemblyManifest={manifest} environmentUrl="/hdr/empty_warehouse_01_4k.hdr" showInspector={false} onSave={(value) => setSavedJson(serializeProject(value))} /></div>
         </div>
         <aside className="app-sidebar">
-          <div className="app-sidebar-heading"><div><span className="app-eyebrow">CATALOGO PRODOTTI</span><h2>Componenti</h2></div><span className="app-count-badge">{items.length}</span></div>
+          <div className="app-sidebar-tabs" role="tablist" aria-label="Pannello laterale">
+            <button role="tab" id="app-tab-catalog" aria-controls="app-panel-catalog" aria-selected={!inspecting} onClick={() => setCatalogOnTop(true)}><Icon name="layers" size={15} />Catalogo<span>{items.length}</span></button>
+            <button role="tab" id="app-tab-selection" aria-controls="app-panel-selection" aria-selected={inspecting} disabled={!canInspect} onClick={() => setCatalogOnTop(false)}
+              title={canInspect ? undefined : attachment || seriesOpen ? 'Completa o annulla prima l’operazione in corso' : 'Seleziona un componente nella scena'}>
+              <Icon name="cube" size={15} />{selectionCount > 1 ? 'Selezione' : 'Componente'}{selectionCount > 1 && <span>{selectionCount}</span>}</button>
+          </div>
+          <div ref={selectionPanel} className="app-sidebar-panel" role="tabpanel" id="app-panel-selection" aria-labelledby="app-tab-selection" hidden={!inspecting}>
+            {canInspect && <Inspector variant="embedded" theme={theme} />}
+          </div>
+          <div className="app-sidebar-panel" role="tabpanel" id="app-panel-catalog" aria-labelledby="app-tab-catalog" hidden={inspecting}>
           <p className="app-sidebar-intro">Seleziona un componente per aggiungerlo al progetto. Catalogo <code>{revision}</code>.</p>
           {built.issues.length > 0 && <details className="app-catalog-issues"><summary>{catalogErrors.length ? `${catalogErrors.length} prodotti esclusi dal catalogo` : `${built.issues.length} avvisi del catalogo`}</summary><ul>{built.issues.map((issue, index) => <li key={index} className={issue.level}>{issue.message}</li>)}</ul></details>}
           <label className="app-search"><Icon name="search" size={17} /><input aria-label="Cerca componenti" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Codice, nome o descrizione…" /></label>
@@ -251,13 +278,16 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
             })}
             {!matches.length && <div className="app-no-results"><Icon name="search" size={25} /><strong>Nessun componente trovato</strong><span>Prova un altro codice o disattiva il filtro.</span></div>}
           </div>
-          {!!project?.items.length && <section className="app-scene-list"><div className="app-section-heading"><Icon name="layers" size={15} />Nella scena<span>{project.items.length}</span></div>{project.items.map((item, index) => <button key={item.id} className={selectedId === item.id ? 'selected' : ''} disabled={!!attachment && attachment.stage !== 'target'} onClick={() => attachment?.stage === 'target' ? chooseAttachmentTarget(storeApi, item.id) : cfg.current?.selectItem(item.id)}><span>{String(index + 1).padStart(2, '0')}</span>{byId.get(item.catalogId)?.label ?? item.catalogId}<Icon name="focus" size={13} /></button>)}</section>}
-          <div className="app-sidebar-footer"><span className="app-tip-icon"><Icon name="link" size={16} /></span><div><strong>Unisci i componenti</strong><span>Tasto destro su un pezzo → Aggancia, oppure «Aggancia nella scena» nel pannello del componente.</span></div></div>
+          {!!project?.items.length && <section className="app-scene-list"><div className="app-section-heading"><Icon name="layers" size={15} />Nella scena<span>{project.items.length}</span></div>{project.items.map((item, index) => <button key={item.id} className={selectedId === item.id ? 'selected' : ''} disabled={!!attachment && attachment.stage !== 'target'} onClick={() => { if (attachment?.stage === 'target') chooseAttachmentTarget(storeApi, item.id); else { setCatalogOnTop(false); cfg.current?.selectItem(item.id) } }}><span>{String(index + 1).padStart(2, '0')}</span>{byId.get(item.catalogId)?.label ?? item.catalogId}<Icon name="focus" size={13} /></button>)}</section>}
+          <div className="app-sidebar-footer"><span className="app-tip-icon"><Icon name="link" size={16} /></span><div><strong>Unisci i componenti</strong><span>Tasto destro su un pezzo → Aggancia, oppure «Aggancia nella scena» nella scheda Componente.</span></div></div>
+          </div>
+          <div className="app-sidebar-end">
           {status && <div className={`app-import-status ${status.ok ? '' : 'error'}`} role="status"><p>{status.msg}</p>
             {status.retry && <button onClick={status.retry}>Apri con la revisione corrente</button>}
             {!!status.issues?.length && <ul>{status.issues.map((issue, index) => <li key={index}>{issue.path}: {issue.message}</li>)}</ul>}
           </div>}
           <details className="app-project-tools"><summary>Strumenti progetto</summary><div><button onClick={handleExportJson}><Icon name="download" size={14} />Scarica JSON</button></div>{savedJson && <details><summary>Dati dell’ultimo salvataggio</summary><pre>{savedJson}</pre></details>}</details>
+          </div>
         </aside>
       </main>
       <footer className="app-status-bar"><span><span>Trascina · Sposta</span><span>Rotellina · Zoom</span><span>Tasto destro · Aggancia</span></span><span>Scala reale · Coordinate in metri</span></footer>

@@ -2,10 +2,10 @@ import type { ConfiguratorState, ConfiguratorStore, DragClearance } from '../sta
 import { rotateVector } from './geometry'
 import type { Anchor, AnchorOffsetRule, Euler, ItemConstraint, ItemSnapPoint, PlacedItem, SnapToAnchorConstraint, Vec3 } from '../types'
 import type { ItemRegistry } from './itemRegistry'
-import { selectCanMove, selectCollisionBounds } from '../state/selectors'
+import { selectCanMove, selectCollisionBounds, selectTravellingMembers } from '../state/selectors'
 import { colliderSizeOf } from './itemRegistry'
 import { assemblyPosePatches, rotateGroupPatches } from './mating'
-import { assemblyMembers, jointsOf, jointsSurvivingMove } from '../assembly/graph'
+import { jointsOf, jointsSurvivingMove } from '../assembly/graph'
 import type { Joint } from '../assembly/graph'
 import { definitionFor } from '../assembly/manifest'
 import { clampItemsToBounds, clampItemToBounds, pushOutOverlaps } from './snapping'
@@ -225,7 +225,7 @@ export function rotateAssembly(store: ConfiguratorStore, id: string, step: numbe
   const state = store.getState()
   const item = state.project?.items.find((entry) => entry.id === id)
   if (!item || !state.project || !assemblyCanMove(state, id)) return
-  const members = assemblyMembers(state.project.items, jointsOf(state.project), id)
+  const members = selectTravellingMembers(state, id)
   // Collision and containment need the live model; one still loading, or that
   // failed, still turns, from its saved pose alone.
   if (members.size === 1 && state.itemRegistry.has(id)) {
@@ -327,7 +327,7 @@ export function finishItemMovement(
     return
   }
   const joints = jointsOf(state.project)
-  const members = assemblyMembers(state.project.items, joints, id)
+  const members = selectTravellingMembers(state, id)
   if (mode === 'rotate' && members.size > 1) {
     rotateAssembly(store, id, rotation[1] - item.rotation[1])
     return

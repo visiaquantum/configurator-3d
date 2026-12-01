@@ -26,6 +26,10 @@ ${themeStyles}
 .cfg-menu-action { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 10px; background: transparent; color: var(--cfg-text-secondary); border: 0; border-radius: 8px; font-size: 13px !important; cursor: pointer; text-align: left; }
 .cfg-menu-action svg:last-child:not(:first-child) { margin-left: auto; }
 .cfg-menu-action:hover { background: var(--cfg-surface-hover); }
+.cfg-menu-label { display: block; padding: 10px 10px 2px; color: var(--cfg-text-muted); font-size: 11px; }
+.cfg-hole-side { display: flex; gap: 8px; margin: -8px 0 16px; }
+.cfg-hole-side button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cfg-hole-side small { font-size: 10px; color: var(--cfg-text-muted); }
 .cfg-accent { color: var(--cfg-accent); background: var(--cfg-accent-soft); }
 .cfg-attachment-panel { position: absolute; left: 16px; top: 132px; width: 310px; max-width: calc(100% - 32px); max-height: calc(100% - 148px); overflow: auto; z-index: 20; padding: 18px; }
 .cfg-attachment-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -63,6 +67,12 @@ ${themeStyles}
 .cfg-attachment-footer button { align-self: flex-start; }
 .cfg-toast { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 12px 18px; max-width: calc(100% - 32px); z-index: 25; background: var(--cfg-success-surface); color: var(--cfg-success); border: 1px solid var(--cfg-success-line); border-radius: 8px; box-shadow: 0 8px 30px var(--cfg-shadow); font-size: 12px; }
 .cfg-inspector { display: flex; flex-direction: column; }
+.cfg-inspector-column > .cfg-inspector { width: 280px; max-width: 100%; min-height: 0; flex-shrink: 1; overflow: hidden; pointer-events: auto; }
+.cfg-inspector-embedded .cfg-inspector { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.cfg-inspector-embedded .cfg-inspector-title { padding: 0 0 14px; }
+.cfg-inspector-embedded .cfg-inspector-title h3 { font-size: 20px; letter-spacing: -.4px; }
+.cfg-inspector-embedded .cfg-inspector-body { overflow: visible; padding: 2px 0 0; }
+.cfg-inspector-embedded .cfg-inspector-footer { margin-top: 18px; padding: 10px 0 0; }
 .cfg-inspector-title { flex-shrink: 0; padding: 16px 16px 12px; border-bottom: 1px solid var(--cfg-line); }
 .cfg-inspector-title h3 { font-size: 17px; font-weight: 600; margin: 6px 0 0; letter-spacing: -.3px; }
 .cfg-inspector-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 16px; scrollbar-width: thin; scrollbar-color: var(--cfg-scrollbar) transparent; }
@@ -82,6 +92,7 @@ ${themeStyles}
 .cfg-inspector summary { cursor: pointer; padding: 3px 0; }
 .cfg-inspector .cfg-pair-options { display: grid; gap: 6px; margin-top: 10px; }
 .cfg-pair-options button { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--cfg-line); border-radius: 8px; background: var(--cfg-surface-muted); padding: 9px; color: var(--cfg-text-secondary); text-align: left; cursor: pointer; font-size: 12px; }
+.cfg-series-direction button[aria-pressed=true], .cfg-hole-side button[aria-pressed=true] { color: var(--cfg-accent); border-color: var(--cfg-accent-line); background: var(--cfg-accent-soft); }
 .cfg-pair-options button[aria-pressed=true] { color: var(--cfg-accent); border-color: var(--cfg-accent-line); background: var(--cfg-accent-soft); }
 .cfg-pair-options button > span:last-child { font-size: 9px; color: var(--cfg-text-muted); text-align: right; }
 .cfg-export-menu { position: absolute; right: 0; top: calc(100% + 9px); width: 220px; padding: 7px; z-index: 25; }

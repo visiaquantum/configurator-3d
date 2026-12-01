@@ -2,8 +2,7 @@ import { Plane, Vector3 } from 'three'
 import type { Ray } from 'three'
 import type { ConfiguratorState } from '../state/store'
 import type { Euler } from '../types'
-import { assemblyMembers, jointsOf } from '../assembly/graph'
-import { selectCollisionBounds } from '../state/selectors'
+import { selectCollisionBounds, selectTravellingMembers } from '../state/selectors'
 import { colliderSizeOf } from './itemRegistry'
 import { assemblyPosePatches } from './mating'
 import { uprightYaw } from './rotation'
@@ -120,7 +119,7 @@ export function followAssemblyLive(state: LiveState, id: string): boolean {
   const group = state.itemRegistry.get(id)?.group
   const size = colliderSizeOf(id, state.itemRegistry)
   if (!project || !item || !group || !size) return false
-  const members = assemblyMembers(project.items, jointsOf(project), id)
+  const members = selectTravellingMembers(state, id)
   if (members.size < 2) return false
   // An assembly turns about the upright axis only: the commit keeps each
   // member's own pitch, so a pitch shown here would be taken back on release.
@@ -140,7 +139,7 @@ export function followAssemblyLive(state: LiveState, id: string): boolean {
 export function keepAssemblyInside(state: LiveState, id: string): void {
   const project = state.project
   if (!project) return
-  clampItemsToBounds(assemblyMembers(project.items, jointsOf(project), id), selectCollisionBounds(state), state.itemRegistry)
+  clampItemsToBounds(selectTravellingMembers(state, id), selectCollisionBounds(state), state.itemRegistry)
 }
 
 /** A part on its own is pushed out of other products and kept inside the enclosure. */

@@ -38,6 +38,23 @@ test('the key map maps each shortcut to one store command and stays out of attac
   assert.equal(store.getState().project.items.length, 2)
 })
 
+test('a key pressed in a panel outside the scene runs its shortcut, a key typed in a field does not', () => {
+  const store = setup([part('a'), part('b', [3, 0, 0])])
+  store.getState().select('a')
+  const press = (k, target, mod = {}) => {
+    let prevented = false
+    shortcuts.handleShortcutKey({ key: k, metaKey: false, ctrlKey: false, shiftKey: false, ...mod, target, preventDefault: () => { prevented = true } }, store)
+    return prevented
+  }
+  press('Delete', { tagName: 'INPUT' })
+  press('Delete', { tagName: 'DIV', isContentEditable: true })
+  assert.equal(store.getState().project.items.length, 2)
+  press('Delete', { tagName: 'BUTTON' })
+  assert.deepEqual(store.getState().project.items.map((it) => it.id), ['b'])
+  assert.equal(press('z', { tagName: 'BUTTON' }, { metaKey: true }), true)
+  assert.equal(store.getState().project.items.length, 2)
+})
+
 test('inspector rotation of a free part follows the gesture rules: push-out, one undo entry', () => {
   const store = setup([part('a'), part('b', [1.2, 0, 0])])
   // A long part turned towards its neighbour is pushed clear of it, as on a gesture release.

@@ -4,7 +4,7 @@ import { dedupeJoints, jointsOf, pendingJoints, toEditableProject, toPersistedPr
 import type { Joint } from '../assembly/graph'
 import type { PlacedItem, ProjectData } from '../types'
 import { applyItemPatch, removeProjectItems } from './projectGraph'
-import { endAttachment, enclosureChangeReset, historyStepReset, projectChangeReset } from './reset'
+import { endAttachment, enclosureChangeReset, historyStepReset, projectChangeReset, seriesReset } from './reset'
 import type { GetState, ItemPatches, ProjectCommands, ProjectState, SetState } from './storeTypes'
 
 const HISTORY_LIMIT = 50
@@ -40,13 +40,17 @@ function withItemPosition(project: ProjectData, id: string, position: [number, n
 export function createProjectSlice(set: SetState, get: GetState): ProjectState & ProjectCommands {
   // Validate before publishing anything: observers see the edit, its undo entry
   // and attachment cleanup together, or see no change at all on failure.
-  const commitProject = (next: ProjectData, selection?: string | null) => {
+  // `selection`: one primary item (or none), or several with the first as primary.
+  const commitProject = (next: ProjectData, selection?: string | null | string[]) => {
     const state = get()
     if (!state.project || state.readOnly) return
+    const selected = selection === undefined ? {} : Array.isArray(selection)
+      ? { selectedId: selection[0] ?? null, selectedIds: selection }
+      : { selectedId: selection, selectedIds: selection ? [selection] : [] }
     // A gesture that changed nothing (a click on the gizmo, a drop back in
     // place) must not leave an undo step behind.
     if (sameProject(next, state.project)) {
-      if (selection !== undefined && selection !== state.selectedId) set({ selectedId: selection })
+      if (selection !== undefined && selected.selectedId !== state.selectedId) set(selected)
       return
     }
     const project = resolvePendingJoints(parseProject(next).project, state)!
@@ -55,7 +59,8 @@ export function createProjectSlice(set: SetState, get: GetState): ProjectState &
       past: [...state.past, state.project].slice(-HISTORY_LIMIT),
       future: [],
       ...endAttachment(state),
-      ...(selection !== undefined ? { selectedId: selection } : {}),
+      ...seriesReset,
+      ...selected,
     })
   }
 
@@ -120,15 +125,36 @@ export function createProjectSlice(set: SetState, get: GetState): ProjectState &
       commitProject({ ...s.project, items: [...s.project.items, item] })
     },
 
-    removeItem: (id) => {
+    removeItem: (id) => get().removeItems([id]),
+
+    removeItems: (ids) => {
       const s = get()
-      const item = s.project?.items.find((entry) => entry.id === id)
-      if (!s.project || s.readOnly || !item || item.locked) return
-      const partnerId = item.constraints?.find((c) => c.type === 'mirrorPair')?.target
-      if (s.project.items.find((entry) => entry.id === partnerId)?.locked) return
-      const removed = new Set(partnerId ? [id, partnerId] : [id])
+      if (!s.project || s.readOnly) return
+      const byId = new Map(s.project.items.map((item) => [item.id, item]))
+      const removed = new Set<string>()
+      for (const id of ids) {
+        const item = byId.get(id)
+        if (!item || item.locked) continue
+        // One half of a mirror pair takes its twin along, unless that one is locked.
+        const partnerId = item.constraints?.find((c) => c.type === 'mirrorPair')?.target
+        if (partnerId && byId.get(partnerId)?.locked) continue
+        removed.add(id)
+        if (partnerId && byId.has(partnerId)) removed.add(partnerId)
+      }
+      if (removed.size === 0) return
       commitProject(removeProjectItems(s.project, removed),
-        s.selectedId && removed.has(s.selectedId) ? null : s.selectedId)
+        s.selectedId && removed.has(s.selectedId) ? null : undefined)
+    },
+
+    insertItems: (items, joints, selection) => {
+      const s = get()
+      if (!s.project || s.readOnly || items.length === 0) return
+      const ids = new Set(s.project.items.map((item) => item.id))
+      for (const item of items) {
+        if (ids.has(item.id)) throw new Error('ID item duplicato')
+        ids.add(item.id)
+      }
+      commitProject(withJoints(s.project, [...s.project.items, ...items], dedupeJoints([...jointsOf(s.project), ...joints])), selection)
     },
 
     updateItem: (id, patch) => commitPatches([{ id, patch }]),

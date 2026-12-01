@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { Scene } from './scene/Scene'
 import { Inspector } from './ui/Inspector'
 import { AttachmentOverlay } from './ui/AttachmentOverlay'
+import { SeriesPanel } from './ui/SeriesPanel'
 import { Toolbar } from './ui/Toolbar'
 import { ValidationPanel } from './ui/ValidationPanel'
 import { CatalogStatusBadge, ClearanceOverlay, Hints, ViewControls, WalkHint } from './ui/ViewControls'
@@ -10,7 +11,7 @@ import { configuratorStyles } from './ui/styles'
 import { ConfiguratorStoreContext, createConfiguratorStore, useConfiguratorStore, useConfiguratorStoreApi } from './state/store'
 import { ConfiguratorStoreProvider } from './state/ConfiguratorStoreProvider'
 import { validationForState } from './state/readiness'
-import { shortcutFor } from './state/shortcuts'
+import { handleShortcutKey } from './state/shortcuts'
 import { useValidationReport } from './state/useValidationReport'
 import { loadCatalog } from './io/catalog'
 import { loadAssemblyManifest } from './assembly/manifest'
@@ -57,6 +58,7 @@ function ConfiguratorContent({
   const project = useConfiguratorStore((s) => s.project)
   const attachment = useConfiguratorStore((s) => s.attachment)
   const attachmentStage = attachment?.stage
+  const seriesOpen = useConfiguratorStore((s) => !!s.seriesDraft)
   const validationIssues = useConfiguratorStore((s) => s.validationIssues)
   const loadingCatalog = useConfiguratorStore((s) => s.loadingCatalog)
   const catalogError = useConfiguratorStore((s) => s.catalogError)
@@ -178,14 +180,7 @@ function ConfiguratorContent({
   useEffect(() => {
     if (readOnly) return
     const onKey = (e: KeyboardEvent) => {
-      if (!containerRef.current?.contains(document.activeElement)) return
-      if ((e.target as HTMLElement | null)?.isContentEditable) return
-      const tag = (e.target as HTMLElement | null)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      const shortcut = shortcutFor(e, storeApi.getState())
-      if (!shortcut) return
-      if (shortcut.preventDefault) e.preventDefault()
-      shortcut.run(storeApi.getState())
+      if (containerRef.current?.contains(document.activeElement)) handleShortcutKey(e, storeApi)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -245,11 +240,12 @@ function ConfiguratorContent({
       <style>{configuratorStyles}</style>
       <Scene project={project} environmentUrl={environmentUrl} theme={theme} />
       <AttachmentOverlay />
+      <SeriesPanel />
       <div className="cfg-inspector-column" style={inspectorColumnStyle}>
         {showInspector && <Inspector readOnly={readOnly} />}
-        {!attachment && <ValidationPanel issues={validationIssues} />}
+        {!attachment && !seriesOpen && <ValidationPanel issues={validationIssues} />}
       </div>
-      {showHints && !attachment && <Hints />}
+      {showHints && !attachment && !seriesOpen && <Hints />}
       <ViewControls />
       <ClearanceOverlay />
       <WalkHint />

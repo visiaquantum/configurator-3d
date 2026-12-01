@@ -15,6 +15,8 @@ import type {
 import type { ItemRegistry } from '../scene/itemRegistry'
 import type { NeighborGap } from '../scene/neighborGap'
 import type { AttachmentInteraction } from '../scene/attachment'
+import type { ClipboardContent } from '../scene/clipboard'
+import type { SeriesDraft } from '../scene/series'
 import type { ProductMetadata } from '../io/productMetadata'
 import type { Joint } from '../assembly/graph'
 
@@ -98,7 +100,17 @@ export interface SceneResources {
 
 /** The current interaction and view preferences. Never saved, never in history. */
 export interface InteractionState {
+  /** The primary selection: the inspector, the gizmo and the camera follow it. */
   selectedId: string | null
+  /**
+   * The whole selection when several items are picked (Ctrl/Cmd+click). It
+   * counts only while it contains `selectedId`; read it with `selectSelectionIds`.
+   */
+  selectedIds: string[]
+  /** What Ctrl/Cmd+C copied: kept across projects, never saved. */
+  clipboard: ClipboardContent | null
+  /** The series being prepared from the selection, previewed in the scene. */
+  seriesDraft: SeriesDraft | null
   attachment: AttachmentInteraction | null
   interactionNotice: string | null
   /** Current gizmo mode for the selected item (TransformControls). */
@@ -151,6 +163,13 @@ export interface ProjectCommands {
   setProject: (p: ProjectData) => void
   addItem: (item: PlacedItem) => void
   removeItem: (id: string) => void
+  /** Remove several items, each mirror pair whole, as one undo entry. Locked ones stay. */
+  removeItems: (ids: string[]) => void
+  /**
+   * Add `items` together with `joints` (new joints only; the current graph
+   * stays) as one undo entry, and select `selection` when given.
+   */
+  insertItems: (items: PlacedItem[], joints: Joint[], selection?: string[]) => void
   updateItem: (id: string, patch: Partial<PlacedItem>) => void
   /** Patch several items atomically (single undo step). */
   updateItems: (patches: ItemPatches) => void
@@ -216,7 +235,13 @@ export interface ResourceActions {
 }
 
 export interface InteractionActions {
+  /** Select one item alone, or nothing. */
   select: (id: string | null) => void
+  /** Add an item to the selection, or take it out (Ctrl/Cmd+click). */
+  toggleSelected: (id: string) => void
+  /** Select several items; the first is the primary one. */
+  selectMany: (ids: string[]) => void
+  setSeriesDraft: (draft: SeriesDraft | null) => void
   setAttachment: (interaction: AttachmentInteraction | null) => void
   setGizmoMode: (m: GizmoMode) => void
   setDraggingItemId: (id: string | null) => void

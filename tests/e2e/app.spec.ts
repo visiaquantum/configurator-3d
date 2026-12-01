@@ -19,9 +19,15 @@ test('a wall is composed by hand, saved and opened again', async ({ page }, test
   await page.getByRole('button', { name: 'Aggiungi Fianco YSI 03036 · 1080' }).click()
   await page.locator('.cfg-inspector summary', { hasText: 'Coppia specchiata' }).click()
   await page.getByRole('button', { name: /^101\.4 cm/ }).click()
+  // The sidebar shows the selected part; the catalogue is the other tab.
+  const catalogTab = page.getByRole('tab', { name: /Catalogo/ })
+  await catalogTab.click()
   await page.getByRole('button', { name: 'Aggiungi Cassetto KDW 40236 · h64' }).click()
+  await expect(page.getByRole('tab', { name: 'Componente' })).toHaveAttribute('aria-selected', 'true')
   // The catalogue tells the parts that do not mate with the selection.
+  await catalogTab.click()
   await expect(page.getByText('Compatibile').first()).toBeVisible()
+  await page.getByRole('tab', { name: 'Componente' }).click()
 
   await page.locator('.cfg-inspector').getByRole('button', { name: /Aggancia nella scena|Scegli i punti/ }).click()
   await page.getByRole('button', { name: /Estremità sinistra/ }).click()
@@ -75,6 +81,7 @@ test('new catalog products start at the centre of the cargo floor', async ({ pag
   await page.getByRole('checkbox', { name: 'X-ray' }).check()
   await page.getByRole('button', { name: 'Centra componente', exact: true }).click()
   await page.screenshot({ path: 'docs/montaggio/inserimento-centro-vano.png', fullPage: true })
+  await page.getByRole('tab', { name: /Catalogo/ }).click()
   await page.getByRole('button', { name: 'Aggiungi Fianco YSI 03036 · 1080', exact: true }).click()
   const second = await save()
   expect(second.items).toHaveLength(2)

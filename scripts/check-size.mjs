@@ -11,7 +11,15 @@ import { gzipSync } from 'node:zlib'
 // 74 → 76 kB: seating a product on the vehicle's anchors, by its base points
 // and at a distance from them (anchor stage of the guided attachment, its
 // preview and containment, the distance fields).
-const BUDGET_KB = 76
+// 76 → 86 kB: editing tools — multiple selection, copy/paste/duplicate (hung
+// parts re-hung on the nearest free holes), series along the side-panel
+// holes with their ghosts, adding a part from the hole it goes on (products
+// filtered by the rules and checked for fit), and attachment points dimmed
+// where the part's footprint would collide.
+// 86 → 87 kB: adding a part on a side panel starts from its inner or outer
+// holes («Aggancia internamente / esternamente»), with the face switch in
+// the hole stage.
+const BUDGET_KB = 87
 const bundle = new URL('../dist/configurator-3d.js', import.meta.url)
 const size = gzipSync(await readFile(bundle)).length / 1024
 console.log(`dist/configurator-3d.js: ${size.toFixed(1)} kB gzip (budget ${BUDGET_KB} kB)`)

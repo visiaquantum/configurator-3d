@@ -511,6 +511,19 @@ export interface ProjectData {
 
 export type ConfiguratorTheme = 'light' | 'dark'
 
+/** Props of `Inspector`, the panel of the selected item. */
+export interface InspectorProps {
+  readOnly?: boolean
+  /**
+   * `floating` (default): the card the configurator shows over the scene.
+   * `embedded`: flat, full width, for a host's sidebar; render it inside the
+   * configurator's store provider, next to a mounted `Configurator3D`.
+   */
+  variant?: 'floating' | 'embedded'
+  /** Palette of an embedded panel; pass the configurator's `theme`. Default: light. */
+  theme?: ConfiguratorTheme
+}
+
 export interface Configurator3DProps {
   /** Palette for the built-in panels and scene background. Default: light. */
   theme?: ConfiguratorTheme
@@ -554,7 +567,11 @@ export interface Configurator3DProps {
   onValidationChange?: (issues: ValidationIssue[]) => void
   /** Optional local instrumentation callback. The library performs no network I/O. */
   onTelemetry?: (event: ConfiguratorTelemetryEvent) => void
-  /** Show the bottom-left inspector for the selected item. Default: true. */
+  /**
+   * Show the inspector of the selection floating over the scene (bottom left).
+   * Default: true. Set false when the host renders `<Inspector variant="embedded" />`
+   * in its own panel.
+   */
   showInspector?: boolean
   /** Show the top-right toolbar with Save / PNG / GLB / PDF buttons. Default: true. */
   showToolbar?: boolean

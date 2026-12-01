@@ -10,6 +10,8 @@ async function exercise(page: Page, touch: boolean) {
   await press(page.getByRole('button', { name: 'Aggiungi Fianco YSI 03036 · 1080', exact: true }))
   await press(page.locator('.cfg-inspector summary', { hasText: 'Coppia specchiata' }))
   await press(page.getByRole('button', { name: /^101\.4 cm/ }))
+  // The selected part fills the sidebar; the catalogue is the other tab.
+  await press(page.getByRole('tab', { name: /Catalogo/ }))
   await search.fill('KDW40236')
   await press(page.locator('.app-product-card'))
   await press(page.getByRole('button', { name: 'Aggancia nella scena', exact: true }))

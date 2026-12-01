@@ -14,6 +14,12 @@ export function endAttachment(state: ConfiguratorState): Partial<ConfiguratorSta
   }
 }
 
+/** A series being prepared refers to the project it was drafted on. */
+export const seriesReset = { seriesDraft: null } satisfies Partial<ConfiguratorState>
+
+/** Nothing selected, alone or together. */
+export const selectionReset = { selectedId: null, selectedIds: [] } satisfies Partial<ConfiguratorState>
+
 /** A gesture in flight: the live preview it drives belongs to no saved state. */
 export const gestureReset = {
   draggingItemId: null,
@@ -26,7 +32,8 @@ export function projectChangeReset(state: ConfiguratorState): Partial<Configurat
   return {
     ...endAttachment(state),
     ...gestureReset,
-    selectedId: null,
+    ...seriesReset,
+    ...selectionReset,
     interactionNotice: null,
     walkMode: false,
     validationIssues: [],
@@ -45,10 +52,10 @@ export const enclosureChangeReset = {
 
 /** Read-only mode: no edit may stay open. Selection and view stay. */
 export function readOnlyReset(state: ConfiguratorState): Partial<ConfiguratorState> {
-  return { ...endAttachment(state), ...gestureReset }
+  return { ...endAttachment(state), ...gestureReset, ...seriesReset }
 }
 
 /** Undo/redo: the restored project may not contain what was selected. */
 export function historyStepReset(state: ConfiguratorState): Partial<ConfiguratorState> {
-  return { ...endAttachment(state), selectedId: null, interactionNotice: null }
+  return { ...endAttachment(state), ...seriesReset, ...selectionReset, interactionNotice: null }
 }

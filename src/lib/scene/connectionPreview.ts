@@ -2,7 +2,8 @@ import type { ConfiguratorState, ConfiguratorStore } from '../state/store'
 import type { Connection, Euler, ItemSnapPoint, Vec3 } from '../types'
 import { connectorForSnap, connectorsCanMate, definitionFor } from '../assembly/manifest'
 import { assemblyPosePatches, listMatingTargets, positionForItemSnap, snapsForItem, worldSnapPosition, yawToMate } from './mating'
-import { assemblyMembers, dedupeJoints, jointsOf, jointsSurvivingMove } from '../assembly/graph'
+import { dedupeJoints, jointsOf, jointsSurvivingMove } from '../assembly/graph'
+import { selectTravellingMembers } from '../state/selectors'
 import type { Joint } from '../assembly/graph'
 import { itemHeight, previewAssemblyPlacement } from './assemblyPlacement'
 import { assemblyCanMove, commitLiveItemPatches, restoreLiveItems } from './itemMovement'
@@ -30,7 +31,7 @@ export function resolveConnectionPreview(s: ConfiguratorState, itemId: string): 
   // with the drag, so it stays within snapping range for the whole gesture:
   // the preview kept resolving back onto it, the ghost flicked between the
   // two places, and the release put the part back where it started.
-  const travelling = assemblyMembers(s.project.items, jointsOf(s.project), item.id)
+  const travelling = selectTravellingMembers(s, item.id)
   const snapsByItem = new Map<string, ItemSnapPoint[]>()
   for (const placed of s.project.items) {
     if (travelling.has(placed.id) && placed.id !== item.id) continue
@@ -118,7 +119,7 @@ export function commitConnectionPreview(store: ConfiguratorStore, preview: Conne
     return true
   }
   const current = jointsOf(state.project)
-  const members = assemblyMembers(state.project.items, current, item.id)
+  const members = selectTravellingMembers(state, item.id)
   const patches = assemblyPosePatches(state.project.items, members, item, preview)
   const source = patches.find((entry) => entry.id === item.id)!
   source.patch.constraints = item.constraints?.filter((constraint) => constraint.type !== 'snapToAnchor') ?? []

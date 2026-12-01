@@ -2,12 +2,12 @@ import type { ConfiguratorState } from '../state/store'
 import type { Euler, PlacedItem, Vec3 } from '../types'
 import { connectionsAtPose } from '../assembly/manifest'
 import { validateConfiguration } from '../assembly/validation'
-import { assemblyMembers, dedupeJoints, isResolvedJoint, jointsOf, jointsSurvivingMove, withJoints } from '../assembly/graph'
+import { dedupeJoints, isResolvedJoint, jointsOf, jointsSurvivingMove, withJoints } from '../assembly/graph'
 import type { Joint } from '../assembly/graph'
 import { assemblyPosePatches } from './mating'
 import { transformedBounds } from './geometry'
 import { clampAxisDelta } from './snapping'
-import { selectCollisionBounds } from '../state/selectors'
+import { selectCollisionBounds, selectTravellingMembers } from '../state/selectors'
 import { own } from '../util/record'
 
 export type AssemblyPlacementContext = Pick<ConfiguratorState,
@@ -60,7 +60,7 @@ export function previewAssemblyPlacement(
 ) {
   const project = state.project!
   const current = jointsOf(project)
-  const members = assemblyMembers(project.items, current, source.id)
+  const members = selectTravellingMembers(state, source.id)
   const patches = assemblyPosePatches(project.items, members, source, pose)
   const byId = new Map(patches.map((entry) => [entry.id, entry.patch]))
   const items = project.items.map((item) => ({ ...item, ...byId.get(item.id) }))

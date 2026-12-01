@@ -8,6 +8,7 @@ import { Enclosure } from './Enclosure'
 import { ProductInstances } from './ProductInstances'
 import { productAssetKey } from './productAsset'
 import { AttachmentVisuals } from './AttachmentVisuals'
+import { AddOnPointVisuals, CandidateLoaders, SeriesVisuals } from './EditingVisuals'
 import { AnchorMarkers } from './AnchorMarkers'
 import { SceneCaptureBridge } from './SceneCaptureBridge'
 import { CameraPresetBridge } from './CameraPresetBridge'
@@ -68,7 +69,11 @@ export function Scene({ project, environmentUrl, theme = 'light' }: Props) {
     <Canvas
       data-cfg-canvas={canvasKey}
       camera={{ position: [5, 2.5, 5], fov: 45, near: 0.05, far: 150 }}
-      onPointerMissed={() => { if (!storeApi.getState().attachment) select(null) }}
+      onPointerMissed={(event) => {
+        const state = storeApi.getState()
+        // A Ctrl/Cmd+click in the void keeps the selection being built.
+        if (!state.attachment && !state.seriesDraft && !event.ctrlKey && !event.metaKey) select(null)
+      }}
     >
       {cameraProjection === 'orthographic' && <IsometricCamera />}
       <SceneCaptureBridge />
@@ -96,6 +101,9 @@ export function Scene({ project, environmentUrl, theme = 'light' }: Props) {
       })}
       {effectiveAnchors.length > 0 && <AnchorMarkers anchors={effectiveAnchors} />}
       <AttachmentVisuals />
+      <AddOnPointVisuals />
+      <SeriesVisuals />
+      <CandidateLoaders />
       {/* Reflections and diffuse fill are separate from the visible background.
           Metallic materials need light from every direction, including inside
           the enclosure, rather than bright panels against a black environment. */}

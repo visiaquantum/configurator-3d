@@ -1,25 +1,47 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
-import { selectAssemblyView, selectCanMove, selectEffectiveAnchors, selectJoints, selectSelectedItem } from '../state/selectors'
+import { selectAssemblyView, selectCanMove, selectEffectiveAnchors, selectJoints, selectSelectedItem, selectSelectionIds, selectTravellingMembers } from '../state/selectors'
+import type { AssemblyView } from '../state/selectors'
+import { copySelection, duplicateSelection, pasteClipboard, selectAssembly } from '../scene/clipboard'
+import { beginSeries, seriesParts } from '../scene/series'
+import { canAddOnPoints } from '../scene/addOnPoint'
+import { AddOnHoleActions } from './AddOnHoleActions'
 import { mirrorPairConstraint } from '../scene/mirrorPair'
 import { assemblyMembers } from '../assembly/graph'
 import { pairSpacingOptions } from '../assembly/pairSpacing'
 import { attachmentPoints, beginAttachment } from '../scene/attachment'
 import { anchorConstraintOf, anchorOffsetRule, rotateAssembly } from '../scene/itemMovement'
-import { assemblyLock, setAnchorOffset, setAssemblyLocked, setMirrorPairDistance, snapAssemblyToAnchor, unjoinItem } from '../scene/commands'
+import { assemblyLock, lockScope, setAnchorOffset, setAssemblyLocked, setMirrorPairDistance, snapAssemblyToAnchor, unjoinItem } from '../scene/commands'
+import type { LockState } from '../scene/commands'
 import { Icon } from './Icon'
 import { own } from '../util/record'
 import { snapStepPreview, stepItemSnap } from '../scene/snapStep'
 import { DistanceField } from './DistanceField'
 import { anchorAxisFields, formatCm } from './anchorDistance'
+import { handleShortcutKey } from '../state/shortcuts'
+import type { InspectorProps } from '../types'
 
-interface Props { readOnly?: boolean }
+/**
+ * Properties and actions of the selection. Floating over the scene inside the
+ * configurator; `variant="embedded"` renders it flat for a host panel (with
+ * `showInspector={false}` on the configurator). It reads the nearest
+ * configurator's store and uses the styles that configurator embeds.
+ */
+export function Inspector({ readOnly, variant = 'floating', theme = 'light' }: InspectorProps) {
+  const storeApi = useConfiguratorStoreApi()
+  if (variant === 'floating') return <InspectorPanel readOnly={readOnly} />
+  // Focus stays in the host panel after a click: its keys still reach the configurator.
+  return <div className="cfg-ui cfg-inspector-embedded" data-theme={theme} onKeyDown={(event) => handleShortcutKey(event, storeApi)}>
+    <InspectorPanel readOnly={readOnly} />
+  </div>
+}
 
-export function Inspector({ readOnly: hostReadOnly }: Props) {
+function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
   const storeApi = useConfiguratorStoreApi()
   // Project and metadata only: a drag elsewhere in the scene must not re-render the panel.
   const state = useConfiguratorStore(useShallow(selectAssemblyView))
+  const hostReadOnly = readOnlyProp || state.readOnly
   const selectedId = useConfiguratorStore((value) => value.selectedId)
   const anchors = useConfiguratorStore(selectEffectiveAnchors)
   const graph = useConfiguratorStore(selectJoints)
@@ -28,14 +50,19 @@ export function Inspector({ readOnly: hostReadOnly }: Props) {
   const catalogId = useConfiguratorStore((value) => selectSelectedItem(value)?.catalogId)
   const spacings = useMemo(() => catalogId ? pairSpacingOptions(catalogId, { catalog, itemSnaps, itemRules, manifest: assemblyManifest }) : [],
     [catalogId, catalog, itemSnaps, itemRules, assemblyManifest])
-  if (!item || !project || state.attachment) return null
+  const selection = useConfiguratorStore(useShallow(selectSelectionIds))
+  const hasClipboard = useConfiguratorStore((value) => !!value.clipboard?.items.length)
+  if (!item || !project || state.attachment || state.seriesDraft) return null
+  if (selection.length > 1) return <SelectionInspector view={state} ids={selection} readOnly={hostReadOnly} hasClipboard={hasClipboard} />
   const { removeMirrorPair, removeItem, select } = storeApi.getState()
   const members = assemblyMembers(project.items, graph, item.id)
+  // What moves with it: the parts locked on the vehicle stay behind.
+  const travelling = selectTravellingMembers(state, item.id)
   const readOnly = hostReadOnly || !selectCanMove(state, item.id)
   // The lock stays reachable on a locked part: it is the way back.
   const lock = assemblyLock(state, item.id)
-  const canLock = !hostReadOnly && !state.readOnly && !state.walkMode && lock !== 'axis'
-  const lockScope = members.size > 1 ? `assieme (${members.size})` : 'componente'
+  const scope = lockScope(state, item.id)
+  const canLock = !hostReadOnly && !state.readOnly && !state.walkMode && lock !== 'axis' && scope.ids.length > 0
   const cat = own(catalog, item.catalogId)
   const [x, y, z] = item.position
   const size = own(state.itemSizes, item.catalogId) ?? cat?.size
@@ -49,9 +76,12 @@ export function Inspector({ readOnly: hostReadOnly }: Props) {
   const pair = mirrorPairConstraint(item)
   const up = snapStepPreview(state, item.id, 1)
   const down = snapStepPreview(state, item.id, -1)
+  const editable = !hostReadOnly && !state.readOnly && !state.walkMode
+  const series = editable ? seriesParts(state, [item.id]) : { error: 'Sola lettura' }
+  const canAddHere = editable && canAddOnPoints(state, item.id)
 
   return (
-    <section className="cfg-inspector" aria-label="Proprietà componente" style={{ width: 280, maxWidth: '100%', minHeight: 0, flexShrink: 1, overflow: 'hidden', pointerEvents: 'auto' }}>
+    <section className="cfg-inspector" aria-label="Proprietà componente">
       <div className="cfg-inspector-title" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
         <div><span className="cfg-eyebrow">COMPONENTE SELEZIONATO</span><h3>{cat?.label ?? item.catalogId}</h3></div>
         <button className="cfg-icon-button" onClick={() => select(null)} aria-label="Deseleziona componente"><Icon name="close" size={16} /></button>
@@ -66,6 +96,8 @@ export function Inspector({ readOnly: hostReadOnly }: Props) {
           {(!down?.valid || !up?.valid) && <small>{!down?.valid ? `Giù: ${down?.error ?? 'Non disponibile'}. ` : ''}{!up?.valid ? `Su: ${up?.error ?? 'Non disponibile'}` : ''}</small>}
         </div>}
         <button className="cfg-button cfg-primary" disabled={readOnly || !canAttach} onClick={() => beginAttachment(storeApi, item.id)} title={canAttach ? 'Scegli i punti di snap direttamente nella scena' : 'Nessun punto di snap disponibile'}><Icon name="link" size={16} />Aggancia nella scena<Icon name="arrow" size={15} /></button>
+        {canAddHere && <AddOnHoleActions view={state} hostId={item.id} />}
+        <EditActions readOnly={!editable} hasClipboard={hasClipboard} seriesError={'error' in series ? series.error : undefined} />
         <span className="cfg-property-label">Posizione · metri</span>
         <div className="cfg-coordinates">{[x, y, z].map((value, index) => <span key={index}><b>{['X', 'Y', 'Z'][index]}</b>{value.toFixed(3)}</span>)}</div>
         {offsetAxes.length > 0 && <>
@@ -82,11 +114,12 @@ export function Inspector({ readOnly: hostReadOnly }: Props) {
           <button className="cfg-button" style={{ flex: 1 }} disabled={readOnly} onClick={() => rotateAssembly(storeApi, item.id, Math.PI / 2)} aria-label="Ruota di +90 gradi"><Icon name="rotate" size={16} style={{ transform: 'scaleX(-1)' }} />+90°</button>
         </div>
         <span className="cfg-property-label">Blocco</span>
-        <button className="cfg-button" style={{ width: '100%' }} disabled={!canLock} aria-pressed={lock !== 'free'} onClick={() => setAssemblyLocked(storeApi.getState(), item.id, lock !== 'held')}
-          title={lock === 'axis' ? 'Bloccato da un vincolo d’asse del progetto' : members.size > 1 ? 'Vale per tutti i componenti agganciati · L' : 'L'}>
-          <Icon name={lock === 'free' ? 'unlock' : 'lock'} size={16} />{lock === 'held' ? `Sblocca ${lockScope}` : `Blocca ${lockScope}`}
+        <button className="cfg-button" style={{ width: '100%' }} disabled={!canLock} aria-pressed={lock !== 'free'} onClick={() => setAssemblyLocked(storeApi.getState(), item.id, lock !== 'held' && lock !== 'vehicle')}
+          title={lock === 'axis' ? 'Bloccato da un vincolo d’asse del progetto' : scope.vehicle ? 'Resta fermo nel vano; i componenti che ci agganci restano liberi · L' : travelling.size > 1 ? 'Vale per tutti i componenti agganciati · L' : 'L'}>
+          <Icon name={lock === 'free' ? 'unlock' : 'lock'} size={16} />{lockLabel(lock, scope, travelling.size)}
         </button>
-        {joints.length > 0 && <details><summary>{joints.length} {joints.length === 1 ? 'aggancio' : 'agganci'} in questo componente</summary><p style={{ color: 'var(--cfg-text-muted)', lineHeight: 1.6 }}>Fa parte di un assieme di {members.size} componenti. Muovendolo, sposti l’assieme.</p><button className="cfg-button" disabled={readOnly} onClick={() => unjoinItem(storeApi, item.id)}>Sgancia componente</button></details>}
+        {lock === 'vehicle' && <small style={{ display: 'block', color: 'var(--cfg-text-muted)', fontSize: 11, marginTop: 6, lineHeight: 1.5 }}>Resta fermo nel vano. Puoi continuare ad agganciarci componenti: restano liberi e, spostandoli, si sganciano.</small>}
+        {joints.length > 0 && <details><summary>{joints.length} {joints.length === 1 ? 'aggancio' : 'agganci'} in questo componente</summary><p style={{ color: 'var(--cfg-text-muted)', lineHeight: 1.6 }}>{assemblyHint(lock, members.size, travelling.size)}</p><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button className="cfg-button" onClick={() => selectAssembly(storeApi, item.id)} title="Seleziona tutti i componenti agganciati, per copiarli o ripeterli">Seleziona assieme ({members.size})</button><button className="cfg-button" disabled={readOnly} onClick={() => unjoinItem(storeApi, item.id)}>Sgancia componente</button></div></details>}
         {spacings.length > 0 && <details open={!!pair}><summary>Coppia specchiata {pair ? '· attiva' : ''}</summary><div className="cfg-pair-options">
           {spacings.map(({ distance, fits }) => <button key={distance} disabled={readOnly} aria-pressed={pair?.distance === distance} onClick={() => setMirrorPairDistance(storeApi, item.id, distance)}><span>{formatCm(distance)} cm</span><span>{fits.join(' · ') || 'Distanza libera'}</span></button>)}
           {pair && <button disabled={readOnly} onClick={() => removeMirrorPair(item.id)}>Scollega coppia</button>}
@@ -94,8 +127,71 @@ export function Inspector({ readOnly: hostReadOnly }: Props) {
         {anchors.length > 0 && <details><summary>Posizionamento nel vano</summary><select aria-label="Punto del vano" disabled={readOnly} value={snapTarget ?? ''} onChange={(event) => snapAssemblyToAnchor(storeApi, item.id, event.target.value || null)} style={{ width: '100%', background: 'var(--cfg-surface-muted)', color: 'var(--cfg-text-secondary)', border: '1px solid var(--cfg-line)', padding: 9, borderRadius: 8, marginTop: 10, fontSize: 12 }}><option value="">Posizione libera</option>{anchors.map((anchor) => <option key={anchor.id} value={anchor.id}>{anchor.id}</option>)}</select></details>}
       </div>
       <div className="cfg-inspector-footer">
-        <small style={{ color: 'var(--cfg-text-subtle)', fontSize: 11 }}>{lock !== 'free' ? (members.size > 1 ? 'Assieme bloccato' : 'Componente bloccato') : readOnly ? 'Sola lettura' : 'Tasto destro per le azioni'}</small>
+        <small style={{ color: 'var(--cfg-text-subtle)', fontSize: 11 }}>{lock === 'vehicle' ? 'Bloccato nel vano' : lock !== 'free' ? (travelling.size > 1 ? 'Assieme bloccato' : 'Componente bloccato') : readOnly ? 'Sola lettura' : 'Tasto destro per le azioni'}</small>
         <button className="cfg-icon-button" disabled={readOnly} onClick={() => removeItem(item.id)} aria-label="Elimina componente" title="Elimina componente" style={{ color: 'var(--cfg-error)' }}><Icon name="trash" size={16} /></button>
+      </div>
+    </section>
+  )
+}
+
+/** The lock button: a part held by the vehicle is locked in it with its twin; any other with what moves with it. */
+function lockLabel(lock: LockState, scope: { ids: string[]; vehicle: boolean }, travelling: number): string {
+  if (scope.vehicle) {
+    const pair = scope.ids.length > 1 ? 'coppia ' : ''
+    return lock === 'vehicle' ? `Sblocca ${pair}dal vano` : `Blocca ${pair}nel vano`
+  }
+  const what = travelling > 1 ? `assieme (${travelling})` : 'componente'
+  return lock === 'held' ? `Sblocca ${what}` : `Blocca ${what}`
+}
+
+/** What a move of the selected part takes along, when parts locked on the vehicle stay behind. */
+function assemblyHint(lock: LockState, members: number, travelling: number): string {
+  if (lock === 'vehicle') return 'Bloccato nel vano: i componenti agganciati restano liberi e, spostandoli, si sganciano da questo.'
+  if (travelling === members) return `Fa parte di un assieme di ${members} componenti. Muovendolo, sposti l’assieme.`
+  const moved = travelling > 1 ? `i ${travelling} componenti liberi agganciati` : 'solo questo componente'
+  return `Fa parte di un assieme di ${members} componenti, in parte bloccati nel vano. Muovendolo, sposti ${moved} e lo sganci da quelli bloccati.`
+}
+
+/** Copy, paste, duplicate and series: the same commands as ⌘C, ⌘V and ⌘D. */
+function EditActions({ readOnly, hasClipboard, seriesError }: { readOnly: boolean; hasClipboard: boolean; seriesError?: string }) {
+  const storeApi = useConfiguratorStoreApi()
+  return <>
+    <span className="cfg-property-label">Modifica</span>
+    <div className="cfg-edit-actions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      <button className="cfg-button" disabled={readOnly} onClick={() => copySelection(storeApi)} title="Copia (⌘C / Ctrl+C)"><Icon name="copy" size={15} />Copia</button>
+      <button className="cfg-button" disabled={readOnly || !hasClipboard} onClick={() => pasteClipboard(storeApi)} title="Incolla (⌘V / Ctrl+V): sui fori liberi più vicini, o accanto"><Icon name="paste" size={15} />Incolla</button>
+      <button className="cfg-button" disabled={readOnly} onClick={() => duplicateSelection(storeApi)} title="Duplica (⌘D / Ctrl+D)"><Icon name="copy" size={15} />Duplica</button>
+      <button className="cfg-button" disabled={readOnly || !!seriesError} onClick={() => beginSeries(storeApi)} title={seriesError ?? 'Ripeti i componenti appesi ai fianchi, ogni N fori'}><Icon name="series" size={15} />Crea serie</button>
+    </div>
+  </>
+}
+
+/** Several items selected: what applies to all of them together. */
+function SelectionInspector({ view, ids, readOnly: hostReadOnly, hasClipboard }: { view: AssemblyView; ids: string[]; readOnly?: boolean; hasClipboard: boolean }) {
+  const storeApi = useConfiguratorStoreApi()
+  const editable = !hostReadOnly && !view.readOnly && !view.walkMode
+  const series = editable ? seriesParts(view, ids) : { error: 'Sola lettura' }
+  const items = ids.map((id) => view.project!.items.find((item) => item.id === id)!).filter(Boolean)
+  const { select, removeItems, toggleSelected } = storeApi.getState()
+  return (
+    <section className="cfg-inspector" aria-label="Selezione multipla">
+      <div className="cfg-inspector-title" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <div><span className="cfg-eyebrow">SELEZIONE MULTIPLA</span><h3>{items.length} componenti</h3></div>
+        <button className="cfg-icon-button" onClick={() => select(null)} aria-label="Deseleziona tutto"><Icon name="close" size={16} /></button>
+      </div>
+      <div className="cfg-inspector-body">
+        <ul className="cfg-selection-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4, maxHeight: 150, overflow: 'auto' }}>
+          {items.map((item) => <li key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+            <span>{own(view.catalog, item.catalogId)?.label ?? item.catalogId} <small style={{ color: 'var(--cfg-text-subtle)' }}>· {item.id.slice(0, 4)}</small></span>
+            <button className="cfg-icon-button" onClick={() => toggleSelected(item.id)} aria-label={`Togli ${item.id} dalla selezione`} title="Togli dalla selezione"><Icon name="close" size={13} /></button>
+          </li>)}
+        </ul>
+        <small style={{ display: 'block', color: 'var(--cfg-text-muted)', fontSize: 11, marginTop: 8 }}>⌘/Ctrl+clic per aggiungere o togliere componenti.</small>
+        <EditActions readOnly={!editable} hasClipboard={hasClipboard} seriesError={'error' in series ? series.error : undefined} />
+      </div>
+      <div className="cfg-inspector-footer">
+        <small style={{ color: 'var(--cfg-text-subtle)', fontSize: 11 }}>{editable ? 'Canc per eliminare la selezione' : 'Sola lettura'}</small>
+        <button className="cfg-icon-button" disabled={!editable} onClick={() => removeItems(ids)} aria-label="Elimina selezione" title="Elimina i componenti selezionati" style={{ color: 'var(--cfg-error)' }}><Icon name="trash" size={16} /></button>
       </div>
     </section>
   )

@@ -1,5 +1,5 @@
 import type { Anchor, ProjectData } from '../types'
-import { assemblyMembers, jointsOf } from '../assembly/graph'
+import { assemblyMembers, fixedOnVehicle, jointsOf } from '../assembly/graph'
 import type { Joint } from '../assembly/graph'
 import type { ConfiguratorState } from './storeTypes'
 
@@ -26,13 +26,32 @@ const jointsByProject = perProject(jointsOf)
 export const selectJoints = (state: Pick<ConfiguratorState, 'project'>): Joint[] =>
   state.project ? jointsByProject(state.project) : NO_JOINTS
 
-/** Items whose assembly holds a locked part: gestures and commands must leave them in place. */
+const fixedByProject = perProject((project) => fixedOnVehicle(project.items))
+
+/** Locked parts the vehicle holds, and their mirror twins: fixed, like the vehicle itself. */
+export const selectVehicleFixedIds = (state: Pick<ConfiguratorState, 'project'>): ReadonlySet<string> =>
+  state.project ? fixedByProject(state.project) : NOTHING_FROZEN
+
+/**
+ * What moves with `id`: its assembly, short of the parts fixed on the
+ * vehicle. Joints to those are left behind by the move. A new set each call.
+ */
+export function selectTravellingMembers(state: Pick<ConfiguratorState, 'project'>, id: string): Set<string> {
+  if (!state.project) return new Set([id])
+  return assemblyMembers(state.project.items, jointsByProject(state.project), id, fixedByProject(state.project))
+}
+
+/**
+ * Items gestures and commands must leave in place: the parts fixed on the
+ * vehicle, and whatever moves together with a locked part.
+ */
 const frozenByProject = perProject((project) => {
   const joints = jointsByProject(project)
-  const frozen = new Set<string>()
+  const fixed = fixedByProject(project)
+  const frozen = new Set<string>(fixed)
   for (const item of project.items) {
     if (frozen.has(item.id) || !(item.locked || item.constraints?.some((constraint) => constraint.type === 'lockAxis'))) continue
-    assemblyMembers(project.items, joints, item.id).forEach((id) => frozen.add(id))
+    assemblyMembers(project.items, joints, item.id, fixed).forEach((id) => frozen.add(id))
   }
   return frozen
 })
@@ -56,6 +75,21 @@ export const selectEffectiveAnchors = (state: Pick<ConfiguratorState, 'project' 
 export const selectCollisionBounds = (state: Pick<ConfiguratorState, 'interiorBBox' | 'enclosureBBox'>) =>
   state.interiorBBox ?? state.enclosureBBox
 
+const NOTHING_SELECTED: string[] = []
+
+/**
+ * Every selected item that still exists, the primary one included. A
+ * selection set aside by a plain `selectedId` change (a click, an attachment)
+ * reads as that one item alone.
+ */
+export function selectSelectionIds(state: Pick<ConfiguratorState, 'project' | 'selectedId' | 'selectedIds'>): string[] {
+  const primary = state.selectedId
+  if (!primary || !state.project) return NOTHING_SELECTED
+  if (!state.selectedIds.includes(primary)) return state.project.items.some((item) => item.id === primary) ? [primary] : NOTHING_SELECTED
+  const existing = new Set(state.project.items.map((item) => item.id))
+  return state.selectedIds.filter((id) => existing.has(id))
+}
+
 export const selectSelectedItem = (state: Pick<ConfiguratorState, 'project' | 'selectedId'>) =>
   state.project?.items.find((item) => item.id === state.selectedId) ?? null
 
@@ -76,6 +110,7 @@ export const selectAssemblyView = (state: ConfiguratorState) => ({
   assetErrors: state.assetErrors,
   itemRegistry: state.itemRegistry,
   attachment: state.attachment,
+  seriesDraft: state.seriesDraft,
   readOnly: state.readOnly,
   walkMode: state.walkMode,
   xrayEnabled: state.xrayEnabled,

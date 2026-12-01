@@ -33,7 +33,7 @@ Il pacchetto è `UNLICENSED` e privato (`"private": true`): si distribuisce come
 
 ## Aggancio visuale e controlli
 
-Il click sinistro seleziona un componente e apre le proprietà compatte. Per unirlo a un altro pezzo usare il tasto destro → **Aggancia nella scena**, oppure il pulsante nell'Inspector:
+Il click sinistro seleziona un componente e apre le sue proprietà: nella demo nella scheda «Componente» della sidebar destra (il catalogo resta nella scheda accanto), con `showInspector` attivo nel pannello sopra la scena. Per unirlo a un altro pezzo usare il tasto destro → **Aggancia nella scena**, oppure il pulsante nell'Inspector:
 
 1. Cliccare uno snap azzurro sul componente di partenza.
 2. Passare sui pezzi compatibili, che si evidenziano in azzurro, e cliccare il destinatario.

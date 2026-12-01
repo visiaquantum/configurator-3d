@@ -99,6 +99,22 @@ Formati completi di catalogo, manifest e progetto: [examples/react-integration/p
 
 Elenco completo con commenti: tipo `Configurator3DProps` in [src/lib/types.ts](src/lib/types.ts).
 
+### Pannello del componente nella sidebar della pagina
+
+Il pannello del componente selezionato (proprietà, aggancio, copia/serie, blocco)
+può stare nella sidebar della pagina invece che sopra la scena: `showInspector={false}`
+sul configuratore e `<Inspector variant="embedded" theme={theme} />` nella sidebar,
+dentro lo stesso `ConfiguratorStoreProvider`. Le scorciatoie da tastiera funzionano
+anche con il focus nel pannello. La demo lo mostra nella scheda «Componente»
+accanto al catalogo.
+
+```tsx
+<ConfiguratorStoreProvider store={store}>
+  <Configurator3D showInspector={false} theme={theme} … />
+  <aside>{selectedId && <Inspector variant="embedded" theme={theme} />}</aside>
+</ConfiguratorStoreProvider>
+```
+
 ## Controllare il configuratore dalla pagina
 
 Il `ref` espone `ConfiguratorHandle`:

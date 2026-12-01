@@ -2,9 +2,9 @@ import { nanoid } from 'nanoid'
 import type { ConfiguratorState, ConfiguratorStore } from '../state/store'
 import type { AnchorOffsetRule, CatalogItem, PlacedItem, Vec3 } from '../types'
 import { connectionsAtPose } from '../assembly/manifest'
-import { assemblyMembers, dedupeJoints, jointsOf, jointsSurvivingMove } from '../assembly/graph'
+import { dedupeJoints, heldByVehicle, jointsOf, jointsSurvivingMove } from '../assembly/graph'
 import type { Joint } from '../assembly/graph'
-import { selectCanMove, selectCollisionBounds, selectEffectiveAnchors } from '../state/selectors'
+import { selectCanMove, selectCollisionBounds, selectEffectiveAnchors, selectTravellingMembers, selectVehicleFixedIds } from '../state/selectors'
 import { assemblyPosePatches } from './mating'
 import { computePartnerPlacement, MIRROR_PAIR_RULE, mirrorPairConstraint } from './mirrorPair'
 import { itemHeight } from './assemblyPlacement'
@@ -54,7 +54,7 @@ export function snapAssemblyToAnchor(store: ConfiguratorStore, id: string, ancho
   }
   const anchor = selectEffectiveAnchors(state).find((candidate) => candidate.id === anchorId)
   if (!anchor) return
-  const members = assemblyMembers(state.project.items, jointsOf(state.project), id)
+  const members = selectTravellingMembers(state, id)
   const offset = ruleAnchorOffset(anchorOffsetRule(state, item.catalogId))
   const position = anchor.position.map((value, axis) => value + (offset?.[axis] ?? 0)) as Vec3
   state.updateItems(assemblyPosePatches(state.project.items, members, item, { position, rotation: item.rotation })
@@ -82,7 +82,7 @@ export function setAnchorOffset(store: ConfiguratorStore, id: string, distance: 
     if (rule[axis] !== undefined && Number.isFinite(distance[axis])) wanted[index] = distance[axis]!
   })
   if (wanted.every((value, axis) => Math.abs(value - current[axis]) < 1e-9)) return
-  const members = assemblyMembers(state.project.items, jointsOf(state.project), id)
+  const members = selectTravellingMembers(state, id)
   const position = item.position.map((value, axis) => value + wanted[axis] - current[axis]) as Vec3
   const patches = keptInside(state, assemblyPosePatches(state.project.items, members, item, { position, rotation: item.rotation }))
   // What the enclosure took back comes off the distance, to the micron.
@@ -101,33 +101,63 @@ export function unjoinItem(store: ConfiguratorStore, id: string): void {
 }
 
 /**
- * Lock or unlock an item together with everything joined to it, in one undo
- * entry. A lone part is locked alone; a part of an assembly locks the whole of
- * it, since one locked member already holds the others in place. Unlocking
- * clears every member, so no forgotten lock keeps the assembly frozen. Takes
- * the state, so the keyboard can run it as well as the inspector.
+ * Lock state of an item: `vehicle` when it is fixed on the vehicle (see
+ * `fixedOnVehicle`), `held` by a lock flag in what moves with it, frozen by an
+ * axis lock only, or free. A part joined to a fixed one reads `free`: the
+ * fixed part stays behind when it moves.
  */
-export function setAssemblyLocked(state: ConfiguratorState, id: string, locked: boolean): void {
-  if (!state.project || state.readOnly) return
-  const members = assemblyMembers(state.project.items, jointsOf(state.project), id)
-  const patches = state.project.items
-    .filter((item) => members.has(item.id) && (item.locked === true) !== locked)
-    .map((item) => ({ id: item.id, patch: { locked } }))
-  if (patches.length > 0) state.updateItems(patches)
-}
+export type LockState = 'vehicle' | 'held' | 'axis' | 'free'
 
-/** Lock state of an item's assembly: `held` by a lock flag, frozen by an axis lock only, or free. */
-export function assemblyLock(state: Pick<ConfiguratorState, 'project'>, id: string): 'held' | 'axis' | 'free' {
+export function assemblyLock(state: Pick<ConfiguratorState, 'project'>, id: string): LockState {
   if (!state.project) return 'free'
-  const members = assemblyMembers(state.project.items, jointsOf(state.project), id)
+  if (selectVehicleFixedIds(state).has(id)) return 'vehicle'
+  const members = selectTravellingMembers(state, id)
   const items = state.project.items.filter((item) => members.has(item.id))
   if (items.some((item) => item.locked)) return 'held'
   return items.some((item) => item.constraints?.some((constraint) => constraint.type === 'lockAxis')) ? 'axis' : 'free'
 }
 
-/** `L`: lock the selection's assembly, or unlock it when it is held. */
+/**
+ * What one press of the lock acts on. A part the vehicle holds (on an
+ * enclosure anchor, or the twin of one) goes with its mirror twin alone
+ * (`vehicle`): locked, the pair becomes the vehicle's and keeps taking parts,
+ * which stay free. Any other part takes everything that moves with it, short
+ * of the parts the vehicle holds: a lock on those would fix them and cut the
+ * assembly in two, and unlocking it from any member would no longer free the
+ * whole. One locked member is enough to hold the rest in place.
+ */
+export function lockScope(state: Pick<ConfiguratorState, 'project'>, id: string): { ids: string[]; vehicle: boolean } {
+  const items = state.project?.items ?? []
+  const item = items.find((entry) => entry.id === id)
+  if (!item) return { ids: [], vehicle: false }
+  const lock = assemblyLock(state, id)
+  if (lock === 'vehicle' || (lock === 'free' && heldByVehicle(items, id))) {
+    const twin = mirrorPairConstraint(item)?.target
+    return { ids: [id, ...(twin && items.some((entry) => entry.id === twin) ? [twin] : [])], vehicle: true }
+  }
+  const members = selectTravellingMembers(state, id)
+  return { ids: items.filter((entry) => members.has(entry.id) && !heldByVehicle(items, entry.id)).map((entry) => entry.id), vehicle: false }
+}
+
+/**
+ * Lock or unlock what `lockScope` gives for an item, in one undo entry. A
+ * lone part is locked alone; a part of an assembly locks the whole of it.
+ * Unlocking clears every member, so no forgotten lock keeps the assembly
+ * frozen. Takes the state, so the keyboard can run it as well as the inspector.
+ */
+export function setAssemblyLocked(state: ConfiguratorState, id: string, locked: boolean): void {
+  if (!state.project || state.readOnly) return
+  const scope = new Set(lockScope(state, id).ids)
+  const patches = state.project.items
+    .filter((item) => scope.has(item.id) && (item.locked === true) !== locked)
+    .map((item) => ({ id: item.id, patch: { locked } }))
+  if (patches.length > 0) state.updateItems(patches)
+}
+
+/** `L`: lock the selection (see `lockScope`), or unlock it when it is held or fixed on the vehicle. */
 export function toggleAssemblyLock(state: ConfiguratorState, id: string): void {
-  setAssemblyLocked(state, id, assemblyLock(state, id) !== 'held')
+  const lock = assemblyLock(state, id)
+  setAssemblyLocked(state, id, lock !== 'held' && lock !== 'vehicle')
 }
 
 /**

@@ -128,13 +128,48 @@ export const pointUse = (joints: Joint[], itemId: string, pointId: string): numb
   (joint.sourceItemId === itemId && joint.sourcePointId === pointId) ||
   (joint.targetItemId === itemId && joint.targetPointId === pointId)).length
 
+const NOTHING_FIXED: ReadonlySet<string> = new Set()
+
+/** The other half of an item's mirror pair, if it has one. */
+const mirrorTwinOf = (item: PlacedItem): string | undefined =>
+  item.constraints?.find((constraint) => constraint.type === 'mirrorPair')?.target
+
+const onAnchor = (item: PlacedItem | undefined): boolean =>
+  !!item?.constraints?.some((constraint) => constraint.type === 'snapToAnchor')
+
+/** Whether the vehicle holds the item: an enclosure anchor holds it, or the other half of its mirror pair. */
+export function heldByVehicle(items: PlacedItem[], id: string): boolean {
+  const item = items.find((entry) => entry.id === id)
+  const twin = item && mirrorTwinOf(item)
+  return onAnchor(item) || (!!twin && onAnchor(items.find((entry) => entry.id === twin)))
+}
+
+/**
+ * Locked parts the vehicle holds, with the other half of their mirror pair.
+ * They belong to the vehicle from then on: nothing moves them, and the parts
+ * joined to them move on their own, coming off them. A side panel locked on
+ * its anchor keeps taking shelves and drawers that stay free.
+ */
+export function fixedOnVehicle(items: PlacedItem[]): Set<string> {
+  const fixed = new Set<string>()
+  for (const item of items) {
+    if (!item.locked || !heldByVehicle(items, item.id)) continue
+    fixed.add(item.id)
+    const twin = mirrorTwinOf(item)
+    if (twin && items.some((entry) => entry.id === twin)) fixed.add(twin)
+  }
+  return fixed
+}
+
 /**
  * Every item that travels with `id`: what it is joined to, what is joined to
  * it, the other half of a mirror pair — followed all the way out. A mirror
  * pair is not a joint: it carries a spacing, not a pair of points, and never
- * enters the graph.
+ * enters the graph. Parts in `fixed` (see `fixedOnVehicle`) are not followed:
+ * like the vehicle, they travel with nothing, and a fixed `id` alone is returned.
  */
-export function assemblyMembers(items: PlacedItem[], joints: Joint[], id: string): Set<string> {
+export function assemblyMembers(items: PlacedItem[], joints: Joint[], id: string, fixed: ReadonlySet<string> = NOTHING_FIXED): Set<string> {
+  if (fixed.has(id)) return new Set([id])
   const neighbours = new Map<string, string[]>()
   const link = (a: string, b: string) => {
     neighbours.set(a, [...(neighbours.get(a) ?? []), b])
@@ -149,7 +184,7 @@ export function assemblyMembers(items: PlacedItem[], joints: Joint[], id: string
   const queue = [id]
   while (queue.length > 0) {
     for (const next of neighbours.get(queue.pop()!) ?? []) {
-      if (group.has(next)) continue
+      if (group.has(next) || fixed.has(next)) continue
       group.add(next)
       queue.push(next)
     }

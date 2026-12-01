@@ -1,18 +1,29 @@
 export { Configurator3D } from './Configurator3D'
 /** Icons and palette of the built-in panels, for host panels that should look the same. */
 export { Icon } from './ui/Icon'
+/** The selection's panel, to embed in a host sidebar (`variant="embedded"`, `showInspector={false}`). */
+export { Inspector } from './ui/Inspector'
 export type { IconName } from './ui/Icon'
 export { themeStyles } from './ui/theme'
 export { createEnclosureCutaway } from './scene/enclosureCutaway'
 export { useConfiguratorStore, useConfiguratorStoreApi, createConfiguratorStore } from './state/store'
 export type { ConfiguratorStore, ConfiguratorState, CameraPreset, CameraProjection } from './state/store'
-export { selectAssemblyView, selectCanMove, selectCollisionBounds, selectEffectiveAnchors, selectJoints, selectSelectedItem } from './state/selectors'
+export { selectAssemblyView, selectCanMove, selectCollisionBounds, selectEffectiveAnchors, selectJoints, selectSelectedItem, selectSelectionIds } from './state/selectors'
 export type { AssemblyView } from './state/selectors'
 export { isResolvedJoint, jointsOf, pendingJoints } from './assembly/graph'
 export type { Joint } from './assembly/graph'
-export { beginAttachment, chooseAttachmentPoint, chooseAttachmentTarget, chooseAttachmentAnchor, setAttachmentAnchorDistance, attachToItemsInstead, backAttachment, attachmentPoints, attachmentPointStates, attachmentTargetStates, computeAttachmentPreview, computeAnchorPlacement, isAnchorPoint, selectAttachmentPoint, confirmAttachment } from './scene/attachment'
+export { beginAttachment, chooseAttachmentPoint, chooseAttachmentTarget, chooseAttachmentAnchor, setAttachmentAnchorDistance, attachToItemsInstead, backAttachment, attachmentPoints, attachmentPointStates, attachmentDestinationStates, attachmentTargetStates, computeAttachmentPreview, computeAnchorPlacement, isAnchorPoint, selectAttachmentPoint, confirmAttachment } from './scene/attachment'
 export type { AttachmentInteraction, AttachmentPointState, AttachmentPointStatus, AttachmentTargetState } from './scene/attachment'
 export { snapStepPreview, stepItemSnap } from './scene/snapStep'
+export { holeRowStep, isHoleSupport } from './scene/holeRows'
+export type { HoleRowStep } from './scene/holeRows'
+export { copySelection, pasteClipboard, duplicateSelection, selectAssembly } from './scene/clipboard'
+export type { ClipboardContent } from './scene/clipboard'
+export type { PartSet } from './scene/partCopies'
+export { beginSeries, updateSeries, createSeries, previewSeries, seriesParts, firstFreeSeriesStep, seriesCapacity, MAX_SERIES_COPIES, MAX_SERIES_HOLES } from './scene/series'
+export type { SeriesDraft, SeriesCopy, SeriesPreview } from './scene/series'
+export { beginAddOnPoint, canAddOnPoints, hostHoleSides, holeSideOf, onHoleSide, setHoleSide, HOLE_SIDES, chooseHostPoint, chooseAddProduct, confirmAddOnPoint, hostPointStates, productFitsOnPoint, productsForPoint, attachmentMarkers } from './scene/addOnPoint'
+export type { AttachmentMarker, HoleSide, HostPointState, ProductFit, ProductFitStatus } from './scene/addOnPoint'
 export { productCompatibility, compatibleCatalogIds } from './assembly/compatibility'
 export type { ProductCompatibility, ProductIncompatibility } from './assembly/compatibility'
 export { pairSpacingOptions } from './assembly/pairSpacing'
@@ -167,6 +178,7 @@ export type {
   ValidationContext,
   ConfiguratorTelemetryEvent,
   Configurator3DProps,
+  InspectorProps,
   ConfiguratorTheme,
   ConfiguratorHandle,
   IsometricView,
