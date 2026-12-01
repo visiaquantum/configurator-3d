@@ -15,7 +15,7 @@ import type {
 } from '../types'
 import { DEFAULT_SNAP_TOLERANCE, connectorsCanMate, definitionFor } from './manifest'
 import { worldPoint, transformedBounds, rotateVector, normalsOppose } from '../scene/geometry'
-import { bodyBounds, cutWorldBounds, reliefCrossing } from '../scene/bodyRelief'
+import { bodyBounds, cutClears, reliefCrossing } from '../scene/bodyRelief'
 import { mirrorScaleFor, snapsForItem } from '../scene/mating'
 import { pendingJoints } from './graph'
 import { validationIssue } from './messages'
@@ -377,7 +377,7 @@ export function bodyReliefCrossing(
 ): Bounds | null {
   if (!context.bodyRelief?.count) return null
   const size = productSize(item, catalog, manifest, context)
-  const cleared = afterCut && item.cut ? cutWorldBounds(item, item.cut, size) : null
+  const cleared = afterCut && item.cut ? cutClears(item, item.cut, size) : null
   return reliefCrossing(context.bodyRelief, bodyBounds(item, size), cleared)
 }
 

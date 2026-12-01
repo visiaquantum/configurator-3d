@@ -51,7 +51,18 @@ const PlacedItemSchema = z.object({
   mirrored: z.boolean().optional(),
   constraints: ConstraintsSchema.optional(),
   // Optional since v1: a file without cuts reads as before.
-  cut: z.object({ kind: z.literal('wheel-arch'), min: Vec3Schema, max: Vec3Schema })
+  cut: z.object({
+    kind: z.literal('wheel-arch'),
+    min: Vec3Schema,
+    max: Vec3Schema,
+    profile: z.object({
+      origin: z.tuple([z.number(), z.number()]),
+      cell: z.number().positive(),
+      columns: z.number().int().positive(),
+      rows: z.number().int().positive(),
+      heights: z.array(z.number().nullable()),
+    }).refine((profile) => profile.heights.length === profile.columns * profile.rows, 'Profile size mismatch').optional(),
+  })
     .refine((cut) => cut.min.every((value, axis) => value < cut.max[axis]), 'Empty cut')
     .optional(),
 })

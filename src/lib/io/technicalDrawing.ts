@@ -2,12 +2,13 @@ import {
   Box3, BufferGeometry, Color, DoubleSide, EdgesGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   OrthographicCamera, SRGBColorSpace, Scene, Vector2, WebGLRenderTarget,
 } from 'three'
-import type { Object3D, Plane, WebGLRenderer } from 'three'
+import type { Object3D, WebGLRenderer } from 'three'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import type { IsometricView } from '../types'
 import { createEnclosureCutaway, enclosureGeometryForExport } from '../scene/enclosureCutaway'
+import { applyCutToMaterial, groupCut } from '../scene/cutMaterial'
 import { ISOMETRIC_VIEW_LABELS, frameIsometricCamera, projectedRect } from '../scene/isometric'
 
 /**
@@ -116,15 +117,15 @@ export function buildDrawingScene({ enclosureRoots, itemRoots, enclosureBounds, 
   for (const root of itemRoots) {
     root.updateWorldMatrix(true, true)
     // A product cut on a wheel arch is drawn without the part it lost: its
-    // own copies of the materials, clipped by the planes the editor uses.
-    const cutPlanes = root.userData.cutPlanes as Plane[] | undefined
+    // own copies of the materials, with the cut the editor draws.
+    const cut = groupCut(root)
     let faces = fill
     let lines = itemLines
-    if (cutPlanes?.length) {
-      const clippingPlanes = cutPlanes.map((plane) => plane.clone().applyMatrix4(root.matrixWorld))
+    if (cut) {
       faces = fill.clone()
       lines = itemLines.clone()
-      for (const material of [faces, lines]) Object.assign(material, { clippingPlanes, clipIntersection: true })
+      applyCutToMaterial(faces, cut)
+      applyCutToMaterial(lines, cut)
       cleanups.push(() => { faces.dispose(); lines.dispose() })
     }
     visibleMeshes(root, (mesh) => {

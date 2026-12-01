@@ -499,9 +499,22 @@ export interface ItemRule {
 export interface ItemCut {
   /** What the cut clears: a wheel arch (or any relief of the cargo floor). */
   kind: 'wheel-arch'
-  /** Removed volume, metres, in the item's centred frame (origin at the body centre, item rotation). */
+  /** Box the removed volume spans, metres, in the item's centred frame (origin at the body centre, item rotation). */
   min: Vec3
   max: Vec3
+  /**
+   * Shape of the cut, following the arch: a grid over the item's X/Z (item
+   * frame, cells of `cell` metres from `origin`, rows along Z of `columns`
+   * along X), each cell removing what lies below its height; `null` removes
+   * nothing there. Without it the whole box is removed.
+   */
+  profile?: {
+    origin: [number, number]
+    cell: number
+    columns: number
+    rows: number
+    heights: Array<number | null>
+  }
 }
 
 export interface PlacedItem {

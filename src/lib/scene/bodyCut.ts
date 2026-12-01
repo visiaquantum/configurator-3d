@@ -1,7 +1,7 @@
 import type { ConfiguratorState, ConfiguratorStore } from '../state/store'
 import type { ItemCut } from '../types'
 import { bodyReliefCrossing, cuttableOnBody } from '../assembly/validation'
-import { cutFromCrossing } from './bodyRelief'
+import { cutFromRelief } from './bodyRelief'
 import { lockScope } from './commands'
 import { own } from '../util/record'
 
@@ -9,8 +9,8 @@ import { own } from '../util/record'
  * Cutting a side panel on a wheel arch. A side panel may be placed across the
  * arch; confirming the cut records, on each panel of its lock scope that
  * crosses it (the panel and its mirror twin), the volume the product loses,
- * and locks them where they are. The cut part is hidden and no longer
- * reported; moving the panel drops the cut.
+ * shaped on the arch, and locks them where they are. The cut part is hidden
+ * and no longer reported; moving the panel drops the cut.
  */
 
 type CutState = Pick<ConfiguratorState, 'project' | 'catalog' | 'assemblyManifest' | 'itemSizes' | 'itemSnaps' | 'itemRules' | 'bodyRelief' | 'readOnly'>
@@ -45,7 +45,7 @@ export function bodyCutPlan(state: CutState, id: string): BodyCutPlan | null {
     const size = member && own(state.itemSizes, member.catalogId)
     if (!member || !size || !cuttableOnBody(state.assemblyManifest, member.catalogId)) return []
     const notch = bodyReliefCrossing(member, state.catalog, state.assemblyManifest, contextOf(state))
-    const cut = notch && cutFromCrossing(member, notch, size)
+    const cut = notch && state.bodyRelief && cutFromRelief(member, state.bodyRelief, notch, size)
     return cut ? [{ id: member.id, cut }] : []
   })
   return cuts.some((entry) => entry.id === id) ? { cuts, lockIds: scope } : null
