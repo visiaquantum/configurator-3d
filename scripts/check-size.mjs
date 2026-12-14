@@ -22,7 +22,11 @@ import { gzipSync } from 'node:zlib'
 // 87 → 92 kB: the bundle had already grown to 90.0 kB without a raise; side
 // panels cut on a wheel arch add 1.5 kB (relief read from the van model, the
 // cut following the arch with its discard shader, the inspector confirmation).
-const BUDGET_KB = 92
+// 92 → 93 kB: sideways step of a part hung on the outer face of a side panel,
+// one row of holes (50 mm) at a time, with its inspector buttons (0.5 kB).
+// 93 → 94 kB: search over the lists of a guided operation (points, target
+// components, products to add), 484 points on a side panel (0.9 kB).
+const BUDGET_KB = 94
 const bundle = new URL('../dist/configurator-3d.js', import.meta.url)
 const size = gzipSync(await readFile(bundle)).length / 1024
 console.log(`dist/configurator-3d.js: ${size.toFixed(1)} kB gzip (budget ${BUDGET_KB} kB)`)

@@ -36,16 +36,20 @@ html, body, #root {
 .app-sidebar-tabs button:not(:disabled):hover { color: var(--cfg-text); }
 .app-sidebar-tabs button[aria-selected=true] { color: var(--cfg-accent); border-bottom-color: var(--cfg-accent); }
 .app-sidebar-tabs button > span { min-width: 20px; padding: 2px 6px; border-radius: 10px; background: var(--cfg-surface-muted); color: var(--cfg-text-subtle); font-size: 10px; font-weight: 500; }
-.app-sidebar-panel { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 20px; scrollbar-width: thin; scrollbar-color: var(--cfg-scrollbar) transparent; }
+.app-sidebar-panel { --app-panel-top: 18px; --app-panel-x: 20px; flex: 1; min-height: 0; overflow: auto; padding: var(--app-panel-top) var(--app-panel-x) 20px; scrollbar-width: thin; scrollbar-color: var(--cfg-scrollbar) transparent; }
 .app-sidebar-panel[hidden] { display: none; }
 .app-sidebar-end { flex-shrink: 0; max-height: 45%; overflow: auto; padding: 12px 20px 14px; border-top: 1px solid var(--cfg-line); scrollbar-width: thin; scrollbar-color: var(--cfg-scrollbar) transparent; }
 .app-sidebar-end .app-import-status { margin-bottom: 12px; }
 .app-sidebar-intro { color: var(--cfg-text-muted); font-size: 12px; line-height: 1.6; margin: 0 0 16px; }
+.app-catalog-search { position: sticky; top: calc(-1 * var(--app-panel-top)); z-index: 2; margin: calc(-1 * var(--app-panel-top)) calc(-1 * var(--app-panel-x)) 14px; padding: var(--app-panel-top) var(--app-panel-x) 12px; background: var(--cfg-surface); border-bottom: 1px solid var(--cfg-line); }
+.app-catalog-search small { display: block; margin-top: 8px; color: var(--cfg-text-muted); font-size: 11px; }
+.app-search button { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.app-search button:hover { color: var(--cfg-text); }
 .app-search { display: flex; align-items: center; gap: 9px; border: 1px solid var(--cfg-line); border-radius: 6px; padding: 10px 11px; background: var(--cfg-surface-muted); color: var(--cfg-text-muted); }
 .app-search:focus-within { border-color: var(--cfg-accent); box-shadow: 0 0 0 3px #2563eb12; }
 .app-search input { width: 100%; min-width: 0; border: 0; padding: 0; outline: 0; background: transparent; color: var(--cfg-text); font: 12px Inter, system-ui, sans-serif; }
 .app-search input::placeholder { color: var(--cfg-text-subtle); }
-.app-compatible-filter { display: flex; align-items: center; gap: 7px; color: var(--cfg-text-secondary); font-size: 11px; margin-top: 12px; line-height: 1.5; }
+.app-compatible-filter { display: flex; align-items: center; gap: 7px; color: var(--cfg-text-secondary); font-size: 11px; margin: 0 0 12px; line-height: 1.5; }
 .app-compatible-filter input { accent-color: var(--cfg-accent); }
 .app-catalog { margin-top: 22px; }
 .app-category { margin-bottom: 20px; }
@@ -104,5 +108,5 @@ html, body, #root {
 .app-theme-switch { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--cfg-line); border-radius: 7px; background: var(--cfg-surface-muted); }
 .app-header-actions .app-theme-switch button { border: 0; background: transparent; color: var(--cfg-text-muted); padding: 5px 8px; min-height: 28px; font-size: 11px; }
 .app-header-actions .app-theme-switch button[aria-pressed=true] { background: var(--cfg-surface); color: var(--cfg-accent); box-shadow: 0 1px 4px var(--cfg-shadow); }
-@media (max-width: 1100px) { .app-project-name { display: none; } .app-sidebar { width: 292px; } .app-sidebar-panel { padding: 16px; } .app-sidebar-end { padding: 12px 16px; } .app-product-graphic { width: 60px; } }
+@media (max-width: 1100px) { .app-project-name { display: none; } .app-sidebar { width: 292px; } .app-sidebar-panel { --app-panel-top: 16px; --app-panel-x: 16px; padding-bottom: 16px; } .app-sidebar-end { padding: 12px 16px; } .app-product-graphic { width: 60px; } }
 @media (max-width: 760px) { .app-header { height: 64px; padding: 0 14px; } .app-brand small { display: none; } .app-header-actions span { display: none; } .app-workspace { flex-direction: column; padding: 10px; gap: 10px; } .app-viewport { flex: 1; min-height: 360px; } .app-sidebar { width: 100%; max-height: 340px; } .app-shell { overflow-y: auto; } .app-status-bar { padding: 0 14px; } .app-status-bar > span:last-child { display: none; } }

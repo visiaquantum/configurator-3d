@@ -82,9 +82,9 @@ test('row limits, readonly and locks refuse the command; support locks do not mo
 })
 
 test('EXT accessories keep their series, and tilted or inconsistent support steps are rejected', () => {
-  const e = setup({ pair: false, kind: 'ptbm31', sourcePoint: 'frontale', prefix: 'front-ext' })
+  const e = setup({ pair: false, kind: 'ptbm31', sourcePoint: 'frontale', prefix: 'lateral-ext' })
   assert.equal(stepItemSnap(e.store, e.part, 1), true)
-  assert.equal(e.store.getState().project.connections[0].targetPointId, 'front-ext-15')
+  assert.equal(e.store.getState().project.connections[0].targetPointId, 'lateral-ext-15')
   e.store.getState().updateItem(e.side, { rotation: [0, 0, Math.PI / 2] })
   assert.match(snapStepPreview(e.store.getState(), e.part, 1).error, /verticale/)
   const paired = setup()
@@ -149,4 +149,74 @@ test('stepping also updates a joint recorded from the mirrored support to the dr
   assert.equal(connections.length, 2)
   assert.equal(connections.find((entry) => entry.sourceItemId === side.id).sourcePointId, 'front-15')
   assert.equal(connections.find((entry) => entry.targetItemId === e.side).targetPointId, 'front-15')
+})
+
+test('a part hung on the outer face steps sideways one row of holes (50 mm) at the same height', () => {
+  const e = setup({ pair: false, kind: 'ptbm26', sourcePoint: 'laterale', prefix: 'lateral-ext' })
+  const state = () => e.store.getState()
+  const snaps = state().itemSnaps.ysi03036
+  const pointOf = (id) => snaps.find((point) => point.id === id)
+  const before = state().exportProject(), history = state().past.length
+  const start = pointOf(before.connections[0].targetPointId)
+  // `lateral-ext-N` is the row nearest the front flange: nothing beyond it.
+  assert.match(snapStepPreview(state(), e.part, 1, 'across').error, /verso il fronte/)
+  assert.equal(stepItemSnap(e.store, e.part, 1, 'across'), false)
+  assert.equal(snapStepPreview(state(), e.part, -1, 'across').step.toFixed(4), '0.0500')
+  assert.equal(stepItemSnap(e.store, e.part, -1, 'across'), true)
+  const after = state().exportProject()
+  assert.equal(state().past.length, history + 1)
+  assert.match(state().interactionNotice, /50 mm verso il retro/)
+  const landed = pointOf(after.connections[0].targetPointId)
+  assert.equal(after.connections.length, 1)
+  assert.equal(landed.kind, 'laterale_est')
+  assert.notEqual(landed.series, start.series)
+  assert.ok(Math.abs(landed.position[1] - start.position[1]) < 1e-6)
+  assert.ok(Math.abs(start.position[0] - landed.position[0] - 0.05) < 1e-6)
+  const old = before.items.find((p) => p.id === e.part), moved = after.items.find((p) => p.id === e.part)
+  assert.ok(Math.abs(Math.hypot(moved.position[0] - old.position[0], moved.position[2] - old.position[2]) - 0.05) < 1e-6)
+  assert.equal(moved.position[1], old.position[1])
+  assert.deepEqual(after.items.find((p) => p.id === e.side), before.items.find((p) => p.id === e.side))
+  // The vertical step still works from the new row, and stays on it.
+  assert.equal(stepItemSnap(e.store, e.part, 1), true)
+  assert.equal(pointOf(state().project.connections[0].targetPointId).series, landed.series)
+  assert.equal(stepItemSnap(e.store, e.part, -1), true)
+  assert.equal(stepItemSnap(e.store, e.part, 1, 'across'), true)
+  const back = state().exportProject().items.find((p) => p.id === e.part)
+  assert.ok(back.position.every((value, axis) => Math.abs(value - old.position[axis]) < 1e-9))
+  assert.equal(state().exportProject().connections[0].targetPointId, before.connections[0].targetPointId)
+  state().undo(); state().undo(); state().undo()
+  assert.deepEqual(state().exportProject(), after)
+  assert.equal(serializeProject(parseProject(serializeProject(after), { catalog: production.built.items }).project), serializeProject(after))
+})
+
+test('the sideways step follows the panel, refuses an occupied row and is not offered off the outer rows', () => {
+  const e = setup({ pair: false, kind: 'ptbm26', sourcePoint: 'laterale', prefix: 'lateral-ext' })
+  const state = () => e.store.getState()
+  // Turned panel: the step turns with it and stays horizontal.
+  const turned = structuredClone(state().project)
+  const quarter = Math.PI / 2
+  for (const item of turned.items) {
+    const [x, y, z] = item.position
+    item.position = [z, y, -x]; item.rotation = [item.rotation[0], item.rotation[1] + quarter, item.rotation[2]]
+  }
+  for (const joint of turned.connections) joint.resolvedTransform = { position: turned.items.find((p) => p.id === joint.sourceItemId).position, rotation: turned.items.find((p) => p.id === joint.sourceItemId).rotation }
+  const preview = snapStepPreview({ ...state(), project: turned }, e.part, -1, 'across')
+  assert.ok(Math.abs(Math.hypot(...preview.patches[0].patch.position.map((v, i) => v - turned.items.find((p) => p.id === e.part).position[i])) - 0.05) < 1e-6)
+  assert.equal(preview.patches[0].patch.position[1], turned.items.find((p) => p.id === e.part).position[1])
+  // Occupied destination.
+  const project = structuredClone(state().project)
+  const joint = project.connections[0]
+  const next = snapStepPreview(state(), e.part, -1, 'across').joints.find((entry) => entry.sourceItemId === e.part || entry.targetItemId === e.part)
+  project.items.push({ ...project.items.find((p) => p.id === e.part), id: 'occupier', position: [4, 0, 0] })
+  project.connections.push({ ...joint, sourceItemId: joint.sourceItemId === e.part ? 'occupier' : joint.sourceItemId, targetItemId: joint.targetItemId === e.part ? 'occupier' : joint.targetItemId, sourcePointId: next.sourcePointId, targetPointId: next.targetPointId })
+  state().setProject(project); e.hydrate()
+  assert.match(snapStepPreview(state(), e.part, -1, 'across').error, /occupato/)
+  // Locks and read-only refuse; inner holes offer no sideways step (no product hangs on the outer flange holes).
+  const free = setup({ pair: false, kind: 'ptbm26', sourcePoint: 'laterale', prefix: 'lateral-ext' })
+  free.store.setState({ readOnly: true }); assert.equal(stepItemSnap(free.store, free.part, -1, 'across'), false)
+  free.store.setState({ readOnly: false }); free.store.getState().updateItem(free.part, { locked: true })
+  assert.equal(stepItemSnap(free.store, free.part, -1, 'across'), false)
+  const drawer = setup()
+  assert.equal(snapStepPreview(drawer.store.getState(), drawer.part, 1, 'across'), null)
+  assert.equal(snapStepPreview(drawer.store.getState(), drawer.side, 1, 'across'), null)
 })

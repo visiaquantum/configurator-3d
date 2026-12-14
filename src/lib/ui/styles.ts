@@ -32,6 +32,9 @@ ${themeStyles}
 .cfg-hole-side small { font-size: 10px; color: var(--cfg-text-muted); }
 .cfg-accent { color: var(--cfg-accent); background: var(--cfg-accent-soft); }
 .cfg-attachment-panel { position: absolute; left: 16px; top: 132px; width: 310px; max-width: calc(100% - 32px); max-height: calc(100% - 148px); overflow: auto; z-index: 20; padding: 18px; }
+.cfg-operation-embedded .cfg-attachment-panel { position: static; width: auto; max-width: none; max-height: none; overflow: visible; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.cfg-operation-embedded .cfg-attachment-panel h3 { font-size: 20px; letter-spacing: -.4px; }
+.cfg-operation-embedded .cfg-point-list > div { max-height: clamp(160px, 40vh, 520px); }
 .cfg-attachment-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .cfg-mode-badge { display: inline-flex; align-items: center; gap: 7px; color: var(--cfg-accent); font-size: 11px; font-weight: 650; letter-spacing: 1.3px; }
 .cfg-steps { display: flex; padding: 0; margin: 0 0 22px; list-style: none; gap: 8px; }
@@ -48,6 +51,11 @@ ${themeStyles}
 .cfg-error-text { color: var(--cfg-error); }
 .cfg-warning-text { display: block; color: var(--cfg-warning); font-size: 12px; line-height: 1.5; margin-top: 12px; }
 .cfg-point-list { border-top: 1px solid var(--cfg-line); margin-top: 16px; padding-top: 12px; font-size: 12px; color: var(--cfg-text-muted); }
+.cfg-search { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 10px; border: 1px solid var(--cfg-line); border-radius: 6px; background: var(--cfg-surface-muted); color: var(--cfg-text-muted); }
+.cfg-search:focus-within { border-color: var(--cfg-accent); }
+.cfg-search input { flex: 1; min-width: 0; height: 34px; border: 0; padding: 0; outline: 0; background: none; color: var(--cfg-text); font-size: 12px; }
+.cfg-ui .cfg-search button { width: auto; min-height: 0; padding: 4px; border: 0; background: none; color: inherit; }
+.cfg-search-empty { display: block; margin-top: 10px; font-size: 12px; }
 .cfg-point-filter { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; }
 .cfg-confirm-attachment { width: 100%; margin-top: 14px; }
 .cfg-point-list button[aria-pressed=true] { border-color: var(--cfg-accent); background: var(--cfg-accent-soft); }

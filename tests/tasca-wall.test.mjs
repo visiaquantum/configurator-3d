@@ -69,12 +69,13 @@ test('the production catalogue carries the whole wall, built from files and mani
     // Every correction belongs to the very file it was written for.
     assert.ok(definition(id).assetCorrections.every((correction) => product.assetHash.startsWith(correction.asset)), id)
   }
-  assert.deepEqual(production.built.enclosures.map((vehicle) => vehicle.id).sort(), ['fiat-ndc40h2', 'furgone-interno', 'iveco-dl14l2sh3'])
+  assert.deepEqual(production.built.enclosures.map((vehicle) => vehicle.id).sort(), ['citroen-jumpy2022l2h1', 'fiat-ndc40h2', 'furgone-interno', 'iveco-dl14l2sh3'])
 })
 
 test('the replacement side panels keep internal and external markers and the 864 mm upright', () => {
-  assert.deepEqual(production.built.items.filter((entry) => entry.id.startsWith('ysi')).map((entry) => entry.id).sort(), ['ysi01131', 'ysi02436', 'ysi03036'])
-  for (const [id, height] of [['ysi01131', 0.396], ['ysi02436', 0.864], ['ysi03036', 1.08]]) {
+  const heights = [['ysi01131', 0.396], ['ysi01436', 0.504], ['ysi01836', 0.648], ['ysi02136', 0.756], ['ysi02436', 0.864], ['ysi02736', 0.972], ['ysi02836', 1.008], ['ysi03036', 1.08]]
+  assert.deepEqual(production.built.items.filter((entry) => entry.id.startsWith('ysi')).map((entry) => entry.id).sort(), heights.map(([id]) => id))
+  for (const [id, height] of heights) {
     const { metadata, scene } = production.prepare(id)
     assert.ok(near(metadata.size[1], height, 1e-6), id)
     for (const [pointId, normal] of [['front-1', [-1, 0, 0]], ['front-ext-1', [1, 0, 0]], ['lateral-int-1', [0, 0, -1]], ['lateral-ext-1', [0, 0, 1]]]) {
@@ -384,7 +385,7 @@ test('a part hung on the reference wall stays behind the flange in the scene too
 })
 
 test('every side panel is anchored to the van by either base point, at a distance in depth and width', () => {
-  for (const id of ['ysi03036', 'ysi01131', 'ysi02436']) {
+  for (const id of ['ysi03036', 'ysi01131', 'ysi02436', 'ysi01436', 'ysi01836', 'ysi02136', 'ysi02736', 'ysi02836']) {
     const editor = createEditor(production, { enclosure: ivecoEnclosure })
     const { store } = editor
     const panel = add(editor, id)

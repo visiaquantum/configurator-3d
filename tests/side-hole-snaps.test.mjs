@@ -52,7 +52,7 @@ test('flag, series metadata and scaled hole positions survive JSON parsing and c
 })
 
 test('all real side panel holes receive unique internal/external counterparts, including unmarked rear and lateral columns', () => {
-  for (const [id, front, lateral, rear] of [['ysi03036', 30, 180, 30], ['ysi02436', 24, 144, 24], ['ysi01131', 11, 55, 11]]) {
+  for (const [id, front, lateral, rear] of [['ysi03036', 30, 180, 30], ['ysi02436', 24, 144, 24], ['ysi01131', 11, 55, 11], ['ysi01436', 14, 84, 14], ['ysi01836', 18, 108, 18], ['ysi02136', 21, 126, 21], ['ysi02736', 27, 162, 27], ['ysi02836', 28, 168, 28]]) {
     const metadata = production.prepare(id).metadata
     const points = metadata.snaps.filter((p) => families.has(p.kind))
     for (const [family, count] of [['frontale', front], ['laterale', lateral], ['posteriore', rear]]) {

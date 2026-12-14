@@ -22,7 +22,9 @@ import {
   previewSeries,
   productFitsOnPoint,
   selectAssembly,
+  searchMatcher,
   selectAttachmentPoint,
+  selectOperation,
   selectSelectionIds,
   seriesCapacity,
   seriesParts,
@@ -365,4 +367,36 @@ test('destination points where the part would collide are dimmed with the reason
   assert.match(e.state().attachment.error, /urta/)
   selectAttachmentPoint(e.store, 'front-2')
   assert.equal(e.state().attachment.selectedPointId, 'front-2')
+})
+
+test('the operation in progress is named for the panel that guides it; the right-click menu is none', () => {
+  const e = setup()
+  const drawer = e.hang('kdw40236', 'front-5')
+  const free = e.add('kdw40236')
+  assert.equal(selectOperation(e.state()), null)
+  assert.equal(beginAttachment(e.store, free, [10, 10]), true)
+  assert.equal(e.state().attachment.stage, 'menu')
+  assert.equal(selectOperation(e.state()), null)
+  assert.equal(beginAttachment(e.store, free), true)
+  assert.equal(selectOperation(e.state()), 'attach')
+  assert.equal(selectOperation({ attachment: { ...e.state().attachment, stage: 'anchor' }, seriesDraft: null }), 'anchor')
+  e.state().setAttachment(null)
+  assert.equal(beginAddOnPoint(e.store, e.side), true)
+  assert.equal(selectOperation(e.state()), 'add')
+  e.state().setAttachment(null)
+  e.state().select(drawer)
+  assert.equal(beginSeries(e.store), true)
+  assert.equal(selectOperation(e.state()), 'series')
+  e.state().setSeriesDraft(null)
+  assert.equal(selectOperation(e.state()), null)
+})
+
+test('a list search finds every word typed, in any order, whatever the case and the accents', () => {
+  const found = searchMatcher('  INTERNO 4 ')
+  assert.equal(found('Frontale interno 4 h 126 mm Libero'), true)
+  assert.equal(found('Frontale interno 14 h 486 mm Libero'), true)
+  assert.equal(found('Frontale esterno 4 h 126 mm Libero'), false)
+  assert.equal(searchMatcher('estremita sinistra')('Estremità sinistra'), true)
+  assert.equal(searchMatcher('126 frontale')('Frontale interno 4 h 126 mm'), true)
+  assert.equal(searchMatcher('   ')('qualsiasi'), true)
 })

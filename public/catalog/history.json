@@ -110,5 +110,47 @@
       "confirmations": 23
     },
     "manifestSha256": "8d5d3b03493d39b35d67b545a18477ee69712347f885b2455fd3a667e0ac820d"
+  },
+  {
+    "action": "publish",
+    "revision": "rev-d43233d8c3e5",
+    "at": "2026-12-14T11:02:26.120Z",
+    "summary": {
+      "products": 24,
+      "enclosures": 4,
+      "samples": 6,
+      "errors": 0,
+      "warnings": 128,
+      "confirmations": 28
+    },
+    "manifestSha256": "ccbab4d4a4ccb445cd7e642eadc2a2f6b5df0a3529e03582be4bf4c6fbb26864"
+  },
+  {
+    "action": "publish",
+    "revision": "rev-c2a9c5f2ae65",
+    "at": "2026-12-14T11:05:39.345Z",
+    "summary": {
+      "products": 24,
+      "enclosures": 4,
+      "samples": 6,
+      "errors": 0,
+      "warnings": 128,
+      "confirmations": 28
+    },
+    "manifestSha256": "95dca3b22193cc5de1ce1ba320de19f423cfcccc471cf009a70df1fa4235facb"
+  },
+  {
+    "action": "publish",
+    "revision": "rev-4248a19f641e",
+    "at": "2026-12-14T11:12:40.791Z",
+    "summary": {
+      "products": 24,
+      "enclosures": 4,
+      "samples": 6,
+      "errors": 0,
+      "warnings": 128,
+      "confirmations": 28
+    },
+    "manifestSha256": "c7514492e886f17913b0771ae2684f8e9776a5a28da8070be6798f186cd6b176"
   }
 ]

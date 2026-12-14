@@ -93,6 +93,18 @@ export function selectSelectionIds(state: Pick<ConfiguratorState, 'project' | 's
 export const selectSelectedItem = (state: Pick<ConfiguratorState, 'project' | 'selectedId'>) =>
   state.project?.items.find((item) => item.id === state.selectedId) ?? null
 
+/** A guided operation: joining parts, seating on the vehicle, adding on a hole, a series. */
+export type Operation = 'attach' | 'anchor' | 'add' | 'series'
+
+/** The operation a panel is guiding, if any. The right-click menu of a part is not one. */
+export function selectOperation(state: Pick<ConfiguratorState, 'attachment' | 'seriesDraft'>): Operation | null {
+  const stage = state.attachment?.stage
+  if (stage === 'anchor') return 'anchor'
+  if (stage === 'hole' || stage === 'product') return 'add'
+  if (stage && stage !== 'menu') return 'attach'
+  return state.seriesDraft ? 'series' : null
+}
+
 /**
  * The fields assembly logic reads (attachment, previews, inspector). Use with
  * `useShallow` so panels follow project and metadata changes, not every

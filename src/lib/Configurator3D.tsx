@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid'
 import { Scene } from './scene/Scene'
 import { Inspector } from './ui/Inspector'
 import { AttachmentOverlay } from './ui/AttachmentOverlay'
-import { SeriesPanel } from './ui/SeriesPanel'
+import { OperationPanel } from './ui/OperationPanel'
 import { Toolbar } from './ui/Toolbar'
 import { ValidationPanel } from './ui/ValidationPanel'
 import { CatalogStatusBadge, ClearanceOverlay, Hints, ViewControls, WalkHint } from './ui/ViewControls'
@@ -42,6 +42,7 @@ function ConfiguratorContent({
   onValidationChange,
   onTelemetry,
   showInspector = true,
+  showOperationPanel = true,
   showToolbar = true,
   showHints = true,
   readOnly,
@@ -63,9 +64,10 @@ function ConfiguratorContent({
   const loadingCatalog = useConfiguratorStore((s) => s.loadingCatalog)
   const catalogError = useConfiguratorStore((s) => s.catalogError)
   const onChangeRef = useRef(onChange)
+  // The guide may sit in a host panel: the scene takes the keys of the operation it opens.
   useEffect(() => {
-    if (attachmentStage && attachmentStage !== 'menu') containerRef.current?.focus({ preventScroll: true })
-  }, [attachmentStage])
+    if ((attachmentStage && attachmentStage !== 'menu') || seriesOpen) containerRef.current?.focus({ preventScroll: true })
+  }, [attachmentStage, seriesOpen])
   useEffect(() => { onChangeRef.current = onChange }, [onChange])
   useValidationReport(storeApi, onValidationChange)
 
@@ -239,8 +241,8 @@ function ConfiguratorContent({
     >
       <style>{configuratorStyles}</style>
       <Scene project={project} environmentUrl={environmentUrl} theme={theme} />
-      <AttachmentOverlay />
-      <SeriesPanel />
+      <AttachmentOverlay panel={false} />
+      {showOperationPanel && <OperationPanel />}
       <div className="cfg-inspector-column" style={inspectorColumnStyle}>
         {showInspector && <Inspector readOnly={readOnly} />}
         {!attachment && !seriesOpen && <ValidationPanel issues={validationIssues} />}

@@ -8,6 +8,8 @@ import {
   loadCatalogRevision,
   parseProject,
   productCompatibility,
+  searchMatcher,
+  selectOperation,
   selectSelectionIds,
   serializeProject,
   ProjectParseError,
@@ -15,6 +17,7 @@ import {
   useConfiguratorStoreApi,
   Icon,
   Inspector,
+  OperationPanel,
   themeStyles,
 } from './lib'
 import type {
@@ -24,6 +27,8 @@ import type {
   CatalogItem,
   ConfiguratorHandle,
   ConfiguratorTheme,
+  IconName,
+  Operation,
   ProjectData,
   ProjectIssue,
   ProjectMetadata,
@@ -61,6 +66,14 @@ type CatalogState = { status: 'loading' } | { status: 'error'; message: string }
 async function fetchCatalog(pointerUrl: string, signal?: AbortSignal): Promise<LoadedCatalog> {
   const { index, manifest } = await loadCatalogRevision(pointerUrl, { signal })
   return { revision: index.revision, built: buildCatalogFromIndex(index, manifest), manifest }
+}
+
+/** The sidebar tab of each guided operation. */
+const OPERATION_TABS: Record<Operation, { icon: IconName; label: string }> = {
+  attach: { icon: 'link', label: 'Aggancio' },
+  anchor: { icon: 'link', label: 'Ancoraggio' },
+  add: { icon: 'plus', label: 'Aggiungi' },
+  series: { icon: 'series', label: 'Serie' },
 }
 
 type Status = { ok: boolean; msg: string; issues?: ProjectIssue[]; retry?: () => void }
@@ -115,6 +128,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   const selectionCount = useConfiguratorStore((s) => selectSelectionIds(s).length)
   const attachment = useConfiguratorStore((s) => s.attachment)
   const seriesOpen = useConfiguratorStore((s) => !!s.seriesDraft)
+  const operation = useConfiguratorStore(selectOperation)
   const project = useConfiguratorStore((s) => s.project)
   const selected = project?.items.find((item) => item.id === selectedId)
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
@@ -124,19 +138,23 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   const vehicle = vehicles.find((entry) => entry.id === project?.catalog?.enclosureId) ??
     vehicles.find((entry) => entry.enclosure.glbUrl === project?.enclosure.glbUrl) ?? initialVehicle
 
-  // The sidebar shows the selection's panel; the catalogue stays one click
-  // away. Every new selection brings the panel back.
-  // Another part opens at the top of its panel.
+  // The sidebar follows the work on the scene, which stays clear: the guide
+  // of the operation in progress, else the selection's panel. The catalogue
+  // stays one click away; a new selection or step brings the panel back.
   const [catalogOnTop, setCatalogOnTop] = useState(false)
-  const selectionPanel = useRef<HTMLDivElement>(null)
+  const contextPanel = useRef<HTMLDivElement>(null)
   useEffect(() => storeApi.subscribe((state, previous) => {
-    if (state.selectedId !== previous.selectedId) setCatalogOnTop(false)
+    const step = (value: typeof state) => value.attachment?.stage ?? (value.seriesDraft ? 'series' : null)
+    if (state.selectedId !== previous.selectedId || (selectOperation(state) && step(state) !== step(previous))) setCatalogOnTop(false)
   }), [storeApi])
+  // Another part or step opens at the top of its panel.
   // After the render that shows the panel: a hidden one does not scroll.
-  useLayoutEffect(() => { selectionPanel.current?.scrollTo({ top: 0 }) }, [selectedId])
-  // During an attachment or a series the guide over the scene owns the selection.
+  const stage = attachment?.stage
+  useLayoutEffect(() => { contextPanel.current?.scrollTo({ top: 0 }) }, [selectedId, operation, stage])
+  // An operation owns the selection until it is confirmed or cancelled.
   const canInspect = !!selected && !attachment && !seriesOpen
-  const inspecting = canInspect && !catalogOnTop
+  const hasContext = !!operation || canInspect
+  const inContext = hasContext && !catalogOnTop
 
   const compatible = useMemo(() => new Set(selected ? compatibleCatalogIds(manifest, selected.catalogId) : []), [manifest, selected])
   const newProject = useCallback((next: CatalogEnclosure | undefined = vehicle): ProjectData => {
@@ -224,9 +242,10 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
     }
   }
 
-  const query = catalogQuery.trim().toLowerCase()
+  const query = catalogQuery.trim()
+  const found = searchMatcher(query)
   const matches = items.filter((product) =>
-    (!query || [product.id, product.code, product.label, product.description, product.category].join(' ').toLowerCase().includes(query)) &&
+    found([product.id, product.code, product.label, product.description, product.category].join(' ')) &&
     (!compatibleOnly || !selected || compatible.has(product.id)))
   const selectedLabel = selected ? byId.get(selected.catalogId)?.label ?? selected.catalogId : ''
   const catalogErrors = built.issues.filter((issue) => issue.level === 'error')
@@ -250,22 +269,32 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           <div className="app-viewport-heading"><span><Icon name="cube" size={15} />Area di progettazione</span>
             <select className="app-vehicle-select" aria-label="Veicolo" value={vehicle?.id ?? ''} onChange={(event) => handleVehicle(event.target.value)}>{vehicles.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select>
           </div>
-          <div className="app-canvas"><Configurator3D ref={cfg} theme={theme} enclosure={enclosure} projectId="allestimento" metadata={PROJECT_METADATA} catalog={items} assemblyManifest={manifest} environmentUrl="/hdr/empty_warehouse_01_4k.hdr" showInspector={false} onSave={(value) => setSavedJson(serializeProject(value))} /></div>
+          <div className="app-canvas"><Configurator3D ref={cfg} theme={theme} enclosure={enclosure} projectId="allestimento" metadata={PROJECT_METADATA} catalog={items} assemblyManifest={manifest} environmentUrl="/hdr/empty_warehouse_01_4k.hdr" showInspector={false} showOperationPanel={false} onSave={(value) => setSavedJson(serializeProject(value))} /></div>
         </div>
         <aside className="app-sidebar">
           <div className="app-sidebar-tabs" role="tablist" aria-label="Pannello laterale">
-            <button role="tab" id="app-tab-catalog" aria-controls="app-panel-catalog" aria-selected={!inspecting} onClick={() => setCatalogOnTop(true)}><Icon name="layers" size={15} />Catalogo<span>{items.length}</span></button>
-            <button role="tab" id="app-tab-selection" aria-controls="app-panel-selection" aria-selected={inspecting} disabled={!canInspect} onClick={() => setCatalogOnTop(false)}
-              title={canInspect ? undefined : attachment || seriesOpen ? 'Completa o annulla prima l’operazione in corso' : 'Seleziona un componente nella scena'}>
-              <Icon name="cube" size={15} />{selectionCount > 1 ? 'Selezione' : 'Componente'}{selectionCount > 1 && <span>{selectionCount}</span>}</button>
+            <button role="tab" id="app-tab-catalog" aria-controls="app-panel-catalog" aria-selected={!inContext} onClick={() => setCatalogOnTop(true)}><Icon name="layers" size={15} />Catalogo<span>{items.length}</span></button>
+            <button role="tab" id="app-tab-context" aria-controls="app-panel-context" aria-selected={inContext} disabled={!hasContext} onClick={() => setCatalogOnTop(false)}
+              title={hasContext ? undefined : 'Seleziona un componente nella scena'}>
+              {operation
+                ? <><Icon name={OPERATION_TABS[operation].icon} size={15} />{OPERATION_TABS[operation].label}</>
+                : <><Icon name="cube" size={15} />{selectionCount > 1 ? 'Selezione' : 'Componente'}{selectionCount > 1 && <span>{selectionCount}</span>}</>}</button>
           </div>
-          <div ref={selectionPanel} className="app-sidebar-panel" role="tabpanel" id="app-panel-selection" aria-labelledby="app-tab-selection" hidden={!inspecting}>
-            {canInspect && <Inspector variant="embedded" theme={theme} />}
+          <div ref={contextPanel} className="app-sidebar-panel" role="tabpanel" id="app-panel-context" aria-labelledby="app-tab-context" hidden={!inContext}>
+            {operation ? <OperationPanel variant="embedded" theme={theme} /> : canInspect && <Inspector variant="embedded" theme={theme} />}
           </div>
-          <div className="app-sidebar-panel" role="tabpanel" id="app-panel-catalog" aria-labelledby="app-tab-catalog" hidden={inspecting}>
+          <div className="app-sidebar-panel" role="tabpanel" id="app-panel-catalog" aria-labelledby="app-tab-catalog" hidden={inContext}>
+          {/* Always in view: the list scrolls under it. */}
+          <div className="app-catalog-search">
+            <label className="app-search"><Icon name="search" size={17} />
+              <input aria-label="Cerca componenti" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Codice, nome o descrizione…" autoComplete="off" spellCheck={false}
+                onKeyDown={(event) => { if (event.key === 'Escape' && catalogQuery) { event.stopPropagation(); setCatalogQuery('') } }} />
+              {catalogQuery && <button type="button" aria-label="Svuota la ricerca" title="Svuota la ricerca" onClick={() => setCatalogQuery('')}><Icon name="close" size={14} /></button>}
+            </label>
+            {(query || (compatibleOnly && selected)) && <small role="status">{matches.length} di {items.length} componenti</small>}
+          </div>
           <p className="app-sidebar-intro">Seleziona un componente per aggiungerlo al progetto. Catalogo <code>{revision}</code>.</p>
           {built.issues.length > 0 && <details className="app-catalog-issues"><summary>{catalogErrors.length ? `${catalogErrors.length} prodotti esclusi dal catalogo` : `${built.issues.length} avvisi del catalogo`}</summary><ul>{built.issues.map((issue, index) => <li key={index} className={issue.level}>{issue.message}</li>)}</ul></details>}
-          <label className="app-search"><Icon name="search" size={17} /><input aria-label="Cerca componenti" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Codice, nome o descrizione…" /></label>
           {selected && <label className="app-compatible-filter"><input type="checkbox" checked={compatibleOnly} onChange={(event) => setCompatibleOnly(event.target.checked)} />Solo compatibili con {selectedLabel}</label>}
           <div className="app-catalog">
             {built.categories.map((category) => {

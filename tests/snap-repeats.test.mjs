@@ -83,8 +83,8 @@ const cases = [
   ['kdw40436', 'end-a', 'frontale_int'], ['kdw40636', 'end-a', 'frontale_int'],
   ['kcp40531kmd02', 'end-a', 'frontale_int'], ['kld41000', 'end-a', 'frontale_int'],
   ['kud40900', 'end-a', 'frontale_int'], ['xds40231km02', 'frontale', 'frontale_int'],
-  ['xds40236km02', 'laterale-1', 'laterale_int'], ['xha40100', 'frontale', 'frontale_int'],
-  ['ptbm31', 'frontale', 'frontale_est'], ['ptbm26', 'laterale', 'laterale_est'],
+  ['xds40236km02', 'laterale-1', 'laterale_int'], ['xha40100', 'frontale_est', 'frontale_int'],
+  ['ptbm31', 'frontale', 'laterale_est'], ['ptbm26', 'laterale', 'laterale_est'],
 ]
 test('attachment filtering and joint validation respect INT/EST for every product family, on each side panel', () => {
   for (const sideId of sides) for (const [productId, sourcePointId, allowedKind] of cases) {
@@ -109,7 +109,7 @@ test('attachment filtering and joint validation respect INT/EST for every produc
 })
 
 test('drawer INT and accessory EST contacts align with the generated markers and survive project round trips', () => {
-  for (const [productId, sourcePointId, targetPointId] of [['kdw40236', 'end-a', 'front-14'], ['ptbm31', 'frontale', 'front-ext-14'], ['ptbm26', 'laterale', 'lateral-ext-14']]) {
+  for (const [productId, sourcePointId, targetPointId] of [['kdw40236', 'end-a', 'front-14'], ['ptbm31', 'frontale', 'lateral-ext-14'], ['ptbm26', 'laterale', 'lateral-ext-14']]) {
     const editor = createEditor(production)
     const targetId = add(editor, 'ysi03036')
     setMirrorPairDistance(editor.store, targetId, 1.014)

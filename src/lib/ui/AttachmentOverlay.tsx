@@ -17,50 +17,84 @@ import { anchorAxisFields, formatCm } from './anchorDistance'
 import { own } from '../util/record'
 import { HOLE_SIDE_TEXT } from './holeSides'
 import { AddOnHoleActions } from './AddOnHoleActions'
+import { ListSearch } from './ListSearch'
+import { searchMatcher } from '../util/search'
 
 const STATUS_LABELS: Record<AttachmentPointState['status'], string> = {
   free: 'Libero', occupied: 'Occupato', incompatible: 'Non compatibile', 'bay-not-allowed': 'Campata non ammessa', blocked: 'Ingombro',
 }
 
+/** What the search of a list of points reads: its name, height and state. */
+const pointText = (entry: Pick<AttachmentPointState, 'point' | 'heightMm' | 'status'>) =>
+  `${snapPointLabel(entry.point)} ${entry.heightMm === null ? '' : `h ${entry.heightMm} mm`} ${STATUS_LABELS[entry.status]}`
+
+/** The text typed in a list's search; a new step starts with an empty one. */
+function useListSearch(step: string) {
+  const [search, setSearch] = useState({ step, text: '' })
+  const query = search.step === step ? search.text : ''
+  return { query, matches: searchMatcher(query), setQuery: (text: string) => setSearch({ step, text }) }
+}
+
 const steps = ['Punto iniziale', 'Destinatario', 'Punto finale']
 const anchorSteps = ['Punto di base', 'Ancoraggio', 'Distanze']
 
-export function AttachmentOverlay() {
+/**
+ * What an attachment shows over the scene: the right-click menu of a part and
+ * the notice that closes an operation. `panel` adds the guide of the stages
+ * that follow; a host that renders `OperationPanel` itself turns it off.
+ */
+export function AttachmentOverlay({ panel = true }: { panel?: boolean }) {
   const store = useConfiguratorStoreApi()
-  const [showUnavailable, setShowUnavailable] = useState(false)
   const view = useConfiguratorStore(useShallow(selectAssemblyView))
   const interactionNotice = useConfiguratorStore((value) => value.interactionNotice)
   // Actions never change; reading them from the live state keeps the view the only subscription.
   const { setAttachment, requestFocusSelected } = store.getState()
-  const state = { ...view, interactionNotice, setAttachment, requestFocusSelected }
-  const interaction = state.attachment
+  const interaction = view.attachment
   const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (interaction?.stage === 'menu') menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
   }, [interaction?.stage])
   useEffect(() => {
-    if (!state.interactionNotice) return
+    if (!interactionNotice) return
     const timer = window.setTimeout(() => store.setState({ interactionNotice: null }), 4500)
     return () => window.clearTimeout(timer)
-  }, [state.interactionNotice, store])
-  if (!interaction) return state.interactionNotice ? <div className="cfg-toast" role="status"><Icon name="check" />{state.interactionNotice}</div> : null
+  }, [interactionNotice, store])
+  if (!interaction) return interactionNotice ? <div className="cfg-toast" role="status"><Icon name="check" />{interactionNotice}</div> : null
+  if (interaction.stage !== 'menu') return panel ? <AttachmentPanel /> : null
+  const source = view.project?.items.find((item) => item.id === interaction.sourceItemId)
+  if (!source) return null
+  const sourceLabel = own(view.catalog, source.catalogId)?.label ?? source.catalogId
+  return <>
+    <button className="cfg-menu-dismiss" aria-label="Chiudi menu componente" onClick={() => setAttachment(null)} onContextMenu={(event) => { event.preventDefault(); setAttachment(null) }} />
+    <div ref={menuRef} className="cfg-context-menu" role="dialog" aria-label={`Azioni ${sourceLabel}`} style={{ left: interaction.menuPosition?.[0] ?? 16, top: interaction.menuPosition?.[1] ?? 80 }}>
+      <span className="cfg-eyebrow">COMPONENTE</span><strong>{sourceLabel}</strong>
+      <button className="cfg-menu-action cfg-accent" disabled={!selectCanMove(view, source.id) || attachmentPoints(view, source.id).length === 0} title={selectCanMove(view, source.id) ? undefined : 'Componente bloccato: non si sposta'} onClick={() => backAttachment(store)}><Icon name="link" />Aggancia nella scena<Icon name="arrow" size={15} /></button>
+      {canAddOnPoints(view, source.id) && <AddOnHoleActions menu view={view} hostId={source.id} />}
+      <button className="cfg-menu-action" onClick={() => { setAttachment(null); requestFocusSelected() }}><Icon name="focus" />Centra componente</button>
+      <button className="cfg-menu-action" onClick={() => setAttachment(null)}><Icon name="close" />Chiudi</button>
+      {attachmentPoints(view, source.id).length === 0 && <small>Nessun punto di snap disponibile.</small>}
+    </div>
+  </>
+}
+
+/**
+ * The guide of an attachment in progress, one stage at a time: joining two
+ * parts, seating a base point on the vehicle, adding a part on a hole. Nothing
+ * outside those stages.
+ */
+export function AttachmentPanel() {
+  const store = useConfiguratorStoreApi()
+  const [showUnavailable, setShowUnavailable] = useState(false)
+  const view = useConfiguratorStore(useShallow(selectAssemblyView))
+  const { setAttachment } = store.getState()
+  const state = { ...view, setAttachment }
+  const interaction = state.attachment
+  const { query, matches, setQuery } = useListSearch(interaction?.stage ?? '')
+  if (!interaction || interaction.stage === 'menu') return null
   const source = state.project?.items.find((item) => item.id === interaction.sourceItemId)
   if (!source) return null
   const sourceLabel = own(state.catalog, source.catalogId)?.label ?? source.catalogId
   const selectedSourcePoint = snapsForItem(source, state.itemSnaps, state.itemRules).find((point) => point.id === interaction.sourcePointId)
-  if (interaction.stage === 'menu') {
-    return <>
-      <button className="cfg-menu-dismiss" aria-label="Chiudi menu componente" onClick={() => state.setAttachment(null)} onContextMenu={(event) => { event.preventDefault(); state.setAttachment(null) }} />
-      <div ref={menuRef} className="cfg-context-menu" role="dialog" aria-label={`Azioni ${sourceLabel}`} style={{ left: interaction.menuPosition?.[0] ?? 16, top: interaction.menuPosition?.[1] ?? 80 }}>
-        <span className="cfg-eyebrow">COMPONENTE</span><strong>{sourceLabel}</strong>
-        <button className="cfg-menu-action cfg-accent" disabled={!selectCanMove(state, source.id) || attachmentPoints(state, source.id).length === 0} title={selectCanMove(state, source.id) ? undefined : 'Componente bloccato: non si sposta'} onClick={() => backAttachment(store)}><Icon name="link" />Aggancia nella scena<Icon name="arrow" size={15} /></button>
-        {canAddOnPoints(state, source.id) && <AddOnHoleActions menu view={state} hostId={source.id} />}
-        <button className="cfg-menu-action" onClick={() => { state.setAttachment(null); state.requestFocusSelected() }}><Icon name="focus" />Centra componente</button>
-        <button className="cfg-menu-action" onClick={() => state.setAttachment(null)}><Icon name="close" />Chiudi</button>
-        {attachmentPoints(state, source.id).length === 0 && <small>Nessun punto di snap disponibile.</small>}
-      </div>
-    </>
-  }
   if (interaction.stage === 'anchor') return <AnchorStage view={view} sourceLabel={sourceLabel} pointLabel={selectedSourcePoint ? snapPointLabel(selectedSourcePoint) : ''} />
   if (interaction.stage === 'hole' || interaction.stage === 'product') return <AddOnPointStage view={view} hostLabel={sourceLabel} />
   const index = interaction.stage === 'source' ? 0 : interaction.stage === 'target' ? 1 : 2
@@ -82,6 +116,13 @@ export function AttachmentOverlay() {
     ? computeAttachmentPreview(state, source.id, interaction.sourcePointId, interaction.targetItemId, previewPointId) : null
   const targets = attachmentTargetIds(state)
   const hoveredItem = state.project?.items.find((item) => item.id === interaction.hoveredItemId)
+  // The numbers are the ones of the whole list: a search does not rename a point.
+  const shownPoints = pointStates.filter((entry) => interaction.stage !== 'point' || showUnavailable || entry.status !== 'incompatible')
+    .map((entry, number) => ({ entry, number })).filter(({ entry }) => matches(pointText(entry)))
+  const shownTargets = targetStates.map((entry) => {
+    const item = state.project!.items.find((candidate) => candidate.id === entry.itemId)!
+    return { entry, item, label: `${own(state.catalog, item.catalogId)?.label ?? item.catalogId} · ${item.id.slice(0, 4)}` }
+  }).filter(({ entry, label }) => matches(`${label} ${entry.message ?? ''}`))
   const title = interaction.stage === 'source' ? 'Scegli il punto sul componente' : interaction.stage === 'target' ? 'Scegli a quale pezzo agganciarlo' : 'Scegli il punto di destinazione'
   const hint = interaction.stage === 'source' ? 'Clicca o tocca un punto azzurro, oppure sceglilo dall’elenco.' : interaction.stage === 'target'
     ? `${targets.size} component${targets.size === 1 ? 'e compatibile' : 'i compatibili'}. Clicca o tocca un pezzo, oppure sceglilo dall’elenco.` : 'Clicca o tocca un punto, controlla l’anteprima e conferma l’aggancio.'
@@ -99,15 +140,14 @@ export function AttachmentOverlay() {
     {spacings.length > 0 && <div className="cfg-pair-suggestion"><small>Il fianco non ha ancora il gemello: crea la coppia alla campata di questo componente.</small>
       {spacings.map((option) => <button key={option.distance} className="cfg-button" onClick={() => setMirrorPairDistance(store, targetItem!.id, option.distance)}>Crea coppia · campata {formatCm(option.distance)} cm</button>)}</div>}
     {interaction.stage === 'point' && <label className="cfg-point-filter"><input type="checkbox" checked={showUnavailable} onChange={(event) => setShowUnavailable(event.target.checked)} />Mostra anche i punti non compatibili</label>}
-    <details className="cfg-point-list" open><summary>{interaction.stage === 'target' ? `Componenti nella scena (${targets.size} compatibili)` : `Punti di aggancio (${points.length} liberi su ${pointStates.length})`}</summary><div>
-      {interaction.stage === 'target' ? targetStates.map((entry) => {
-        const item = state.project!.items.find((candidate) => candidate.id === entry.itemId)!
-        const label = `${own(state.catalog, item.catalogId)?.label ?? item.catalogId} · ${item.id.slice(0, 4)}`
+    <details className="cfg-point-list" open><summary>{interaction.stage === 'target' ? `Componenti nella scena (${targets.size} compatibili)` : `Punti di aggancio (${points.length} liberi su ${pointStates.length})`}</summary>
+      <ListSearch label={interaction.stage === 'target' ? 'Cerca un componente' : 'Cerca un punto'} value={query} onChange={setQuery} onCancel={() => state.setAttachment(null)} empty={!(interaction.stage === 'target' ? shownTargets : shownPoints).length} /><div>
+      {interaction.stage === 'target' ? shownTargets.map(({ entry, item, label }) => {
         return entry.status === 'available'
           ? <button key={item.id} onClick={() => chooseAttachmentTarget(store, item.id)} onMouseEnter={() => state.setAttachment({ ...interaction, hoveredItemId: item.id })} onMouseLeave={() => state.setAttachment({ ...interaction, hoveredItemId: undefined })}><Icon name="cube" size={15} />{label}</button>
           : <button key={item.id} disabled title={entry.message}><Icon name="cube" size={15} />{label}<em className="cfg-point-status">{entry.message}</em></button>
       })
-        : pointStates.filter((entry) => interaction.stage !== 'point' || showUnavailable || entry.status !== 'incompatible').map((entry, number) => <button key={entry.point.id} disabled={entry.status !== 'free'} title={entry.message} data-status={entry.status} aria-pressed={interaction.selectedPointId === entry.point.id}
+        : shownPoints.map(({ entry, number }) => <button key={entry.point.id} disabled={entry.status !== 'free'} title={entry.message} data-status={entry.status} aria-pressed={interaction.selectedPointId === entry.point.id}
           onMouseEnter={() => state.setAttachment({ ...interaction, hoveredPointId: entry.point.id, error: undefined })} onMouseLeave={() => state.setAttachment({ ...interaction, hoveredPointId: undefined })}
           onFocus={() => state.setAttachment({ ...interaction, hoveredPointId: entry.point.id, error: undefined })} onClick={() => selectAttachmentPoint(store, entry.point.id)}>
           <span>{number + 1}</span>{snapPointLabel(entry.point)}{entry.heightMm !== null && <small className="cfg-point-height">h {entry.heightMm} mm</small>}<em className="cfg-point-status">{STATUS_LABELS[entry.status]}</em></button>)}
@@ -198,6 +238,9 @@ function AddOnPointStage({ view, hostLabel }: { view: AssemblyView; hostLabel: s
       .filter((option) => option.fits.includes(labelOf(interaction.productId!)))
     : []
   const index = choosingPoint ? 0 : 1
+  const { query, matches, setQuery } = useListSearch(`${interaction.stage}:${side ?? ''}`)
+  const shownPoints = points.map((entry, number) => ({ entry, number })).filter(({ entry }) => matches(pointText(entry)))
+  const shownFits = fits.filter((entry) => matches(`${labelOf(entry.catalogId)} ${entry.catalogId} ${entry.message ?? ''}`))
   const addSteps = [side ? `Foro ${HOLE_SIDE_TEXT[side].adjective}` : 'Punto di aggancio', 'Componente']
   return <div className="cfg-attachment-panel" aria-label="Aggiungi componente">
     <div className="cfg-attachment-heading"><span className="cfg-mode-badge"><Icon name="plus" size={15} />AGGIUNGI</span><button className="cfg-icon-button" aria-label="Annulla aggiunta" title="Annulla (Esc)" onClick={() => setAttachment(null)}><Icon name="close" /></button></div>
@@ -222,12 +265,13 @@ function AddOnPointStage({ view, hostLabel }: { view: AssemblyView; hostLabel: s
     {spacings.length > 0 && <div className="cfg-pair-suggestion"><small>Il fianco non ha ancora il gemello: crea la coppia alla campata di questo componente.</small>
       {spacings.map((option) => <button key={option.distance} className="cfg-button" onClick={() => setMirrorPairDistance(store, host.id, option.distance)}>Crea coppia · campata {formatCm(option.distance)} cm</button>)}</div>}
     {!choosingPoint && fits.length === 0 && <small className="cfg-warning-text">Nessun componente del catalogo va su questo punto.</small>}
-    <details className="cfg-point-list" open><summary>{choosingPoint ? `Punti di aggancio (${free} liberi su ${points.length})` : `Componenti ammessi (${fits.filter((entry) => entry.status === 'fits').length} entrano su ${fits.length})`}</summary><div>
-      {choosingPoint ? points.map((entry, number) => <button key={entry.point.id} disabled={entry.status !== 'free'} title={entry.message} data-status={entry.status}
+    <details className="cfg-point-list" open><summary>{choosingPoint ? `Punti di aggancio (${free} liberi su ${points.length})` : `Componenti ammessi (${fits.filter((entry) => entry.status === 'fits').length} entrano su ${fits.length})`}</summary>
+      <ListSearch label={choosingPoint ? 'Cerca un punto' : 'Cerca un componente'} value={query} onChange={setQuery} onCancel={() => setAttachment(null)} empty={!(choosingPoint ? shownPoints : shownFits).length} /><div>
+      {choosingPoint ? shownPoints.map(({ entry, number }) => <button key={entry.point.id} disabled={entry.status !== 'free'} title={entry.message} data-status={entry.status}
         onMouseEnter={() => setAttachment({ ...interaction, hoveredPointId: entry.point.id, error: undefined })} onMouseLeave={() => setAttachment({ ...interaction, hoveredPointId: undefined })}
         onFocus={() => setAttachment({ ...interaction, hoveredPointId: entry.point.id, error: undefined })} onClick={() => chooseHostPoint(store, entry.point.id)}>
         <span>{number + 1}</span>{snapPointLabel(entry.point)}{entry.heightMm !== null && <small className="cfg-point-height">h {entry.heightMm} mm</small>}<em className="cfg-point-status">{entry.status === 'free' ? `${entry.products.length} comp.` : STATUS_LABELS[entry.status]}</em></button>)
-        : fits.map((entry) => <button key={entry.catalogId} disabled={entry.status !== 'fits'} title={entry.message} data-status={entry.status} aria-pressed={interaction.productId === entry.catalogId}
+        : shownFits.map((entry) => <button key={entry.catalogId} disabled={entry.status !== 'fits'} title={entry.message} data-status={entry.status} aria-pressed={interaction.productId === entry.catalogId}
           onMouseEnter={() => setAttachment({ ...interaction, hoveredProductId: entry.catalogId })} onMouseLeave={() => setAttachment({ ...interaction, hoveredProductId: undefined })}
           onFocus={() => setAttachment({ ...interaction, hoveredProductId: entry.catalogId })} onClick={() => chooseAddProduct(store, entry.catalogId)}>
           <Icon name="cube" size={15} />{labelOf(entry.catalogId)}<em className="cfg-point-status">{entry.message}</em></button>)}

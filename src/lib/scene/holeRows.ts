@@ -11,6 +11,10 @@ import { own } from '../util/record'
  * moves by, and the places a series or a pasted copy is hung at. A row is
  * either a detected series (`ItemSnapPoint.series`, ordered by height) or a
  * catalogue `snapRepeats` row (`<row>-<n>`).
+ *
+ * The outer face of a side panel also carries several rows side by side
+ * (50 mm apart on the Syncro panels): `holeColumnStep` gives the hole at the
+ * same height on the next one, the sideways step of a part hung outside.
  */
 export type HoleRowState = Pick<ConfiguratorState, 'project' | 'catalog' | 'itemSnaps' | 'itemRules' | 'itemSizes'>
 
@@ -77,4 +81,40 @@ export function holeRowStep(state: HoleRowState, itemId: string, pointId: string
     return { error: 'La serie di fori non è verticale' }
   }
   return { item, before, after, change }
+}
+
+/** Same level on two detected rows of one face: their holes are drilled on common lines. */
+const LEVEL_TOLERANCE = 0.0005
+
+/**
+ * The hole `steps` rows towards the front flange (positive) or the back of
+ * the panel, at the height of `pointId`, on the outer face of `itemId`. Null
+ * when the point has no row beside it there: an inner hole, a flange (one row
+ * only), a catalogue `snapRepeats` row. Refused past the first and last row.
+ */
+export function holeColumnStep(state: HoleRowState, itemId: string, pointId: string, steps: number): HoleRowStep | null {
+  const item = state.project?.items.find((entry) => entry.id === itemId)
+  // Rows are compared in the catalogue frame, so the direction is the same on a mirrored twin.
+  const catalogued = item && own(state.itemSnaps, item.catalogId)
+  const origin = catalogued?.find((entry) => entry.id === pointId)
+  if (!item || !catalogued || !origin?.series || !origin.normal || !origin.kind.endsWith('_est')) return null
+  const across = Math.abs(origin.normal[0]) > 0.5 ? 2 : 0
+  const depth = 2 - across
+  const level = catalogued.filter((entry) => entry.series && entry.kind === origin.kind &&
+    Math.abs(entry.position[1] - origin.position[1]) < LEVEL_TOLERANCE && Math.abs(entry.position[depth] - origin.position[depth]) < LEVEL_TOLERANCE)
+    .sort((a, b) => a.position[across] - b.position[across])
+  if (level.length < 2) return null
+  const target = level[level.indexOf(origin) + steps]
+  if (!target) return { error: steps > 0 ? 'Ultima fila di fori verso il fronte raggiunta' : 'Ultima fila di fori verso il retro raggiunta' }
+  const placed = snapsForItem(item, state.itemSnaps, state.itemRules)
+  const before = placed.find((entry) => entry.id === origin.id)
+  const after = placed.find((entry) => entry.id === target.id)
+  if (!before || !after) return null
+  const height = itemHeight(state, item)
+  const a = worldPoint(item, before.position, height)
+  const b = worldPoint(item, after.position, height)
+  const change = b.map((value, axis) => value - a[axis]) as Vec3
+  if (Math.abs(change[1]) > 1e-6) return { error: 'La fila di fori non è orizzontale' }
+  // Rows are drilled on common lines; what is left is tessellation noise, and a sideways step keeps the height.
+  return { item, before, after, change: [change[0], 0, change[2]] }
 }

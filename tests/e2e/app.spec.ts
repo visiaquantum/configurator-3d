@@ -30,7 +30,14 @@ test('a wall is composed by hand, saved and opened again', async ({ page }, test
   await page.getByRole('tab', { name: 'Componente' }).click()
 
   await page.locator('.cfg-inspector').getByRole('button', { name: /Aggancia nella scena|Scegli i punti/ }).click()
+  // The guide opens in the sidebar, in the tab of the component: nothing covers the scene.
+  await expect(page.getByRole('tab', { name: 'Aggancio' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.app-canvas .cfg-attachment-panel')).toHaveCount(0)
+  // Its lists are searched; a new step starts with an empty search.
+  await page.getByLabel('Cerca un punto').fill('estremita sinistra')
+  await expect(page.locator('.cfg-point-list > div button')).toHaveCount(1)
   await page.getByRole('button', { name: /Estremità sinistra/ }).click()
+  await expect(page.getByLabel('Cerca un componente')).toHaveValue('')
   await page.getByRole('button', { name: /Fianco YSI 03036 · 1080 ·/ }).first().click()
   const points = page.locator('.cfg-point-list button')
   await expect(points.filter({ hasText: 'Frontale esterno' })).toHaveCount(0)

@@ -202,10 +202,10 @@ dall'ancoraggio», in cm). Il valore resta nel progetto, sul vincolo
 sposta insieme. Una distanza che porta fuori dal vano viene ridotta a quella
 che ci sta.
 
-Sui tre fianchi il punto anteriore `stack-bottom` è dichiarato nel manifest
+Sui fianchi il punto anteriore `stack-bottom` è dichiarato nel manifest
 (correzione legata all'hash del file, § 5): il marker `SNAP_SOVRAPPOSIZIONE`
 del CAD non ha nome stabile. Il punto posteriore `base_retro` è un marker del
-GLB, aggiunto a mano ai tre file (`YSI03036`, `YSI01131`, `YSI02436`):
+GLB. In `YSI03036` e `YSI01131` è aggiunto a mano:
 
 ```jsonc
 { "name": "SNAP_TERRA__BASE_RETRO",          // tipo terra, id base_retro
@@ -220,6 +220,16 @@ hash. Una riesportazione dal CAD perde il marker: va messo nel modello CAD con
 lo stesso nome, oppure riaggiunto, e gli hash delle correzioni riallineati.
 Il vecchio `SNAP_TERRA-7`, nello stesso punto ma 0.5 mm sopra la faccia, resta
 nel file e ora si legge come `terra-1`.
+
+I fianchi da 360 mm consegnati il 9/12/2026 (`YSI01436`, `YSI01836`,
+`YSI02136`, `YSI02436`, `YSI02736`, `YSI02836`) portano già dal CAD un marker
+`SNAP_TERRA` a ogni estremità della base (X = 0 e X = 0.36), ma l'esportatore
+ne lascia uno senza nome, e non sempre lo stesso. All'importazione, sempre nel
+solo blocco JSON: il marker a X = 0 prende il nome `SNAP_TERRA__BASE_RETRO`,
+la traslazione e gli `extras` qui sopra; quello a X = 0.36, dove manca, il
+nome `SNAP_TERRA-8` che ha negli altri file (si legge `terra-1`, coincide con
+`stack-bottom` e non è un punto di base). Va rifatto a ogni riesportazione,
+finché il CAD non dà ai due marker nomi stabili.
 
 ## 4. Coordinate e precedenze (T10)
 

@@ -173,25 +173,22 @@
         {
           "id": "side-front-ext",
           "snapKind": "frontale_est",
-          "compatibleWith": [
-            "accessory-face"
-          ],
+          "compatibleWith": [],
           "capacity": 1
         },
         {
           "id": "side-lateral-ext",
           "snapKind": "laterale_est",
           "compatibleWith": [
-            "accessory-side"
+            "accessory-side",
+            "accessory-face"
           ],
           "capacity": 1
         },
         {
           "id": "side-back-ext",
           "snapKind": "posteriore_est",
-          "compatibleWith": [
-            "accessory-face"
-          ],
+          "compatibleWith": [],
           "capacity": 1
         }
       ],
@@ -449,25 +446,22 @@
         {
           "id": "side-front-ext",
           "snapKind": "frontale_est",
-          "compatibleWith": [
-            "accessory-face"
-          ],
+          "compatibleWith": [],
           "capacity": 1
         },
         {
           "id": "side-lateral-ext",
           "snapKind": "laterale_est",
           "compatibleWith": [
-            "accessory-side"
+            "accessory-side",
+            "accessory-face"
           ],
           "capacity": 1
         },
         {
           "id": "side-back-ext",
           "snapKind": "posteriore_est",
-          "compatibleWith": [
-            "accessory-face"
-          ],
+          "compatibleWith": [],
           "capacity": 1
         }
       ],
@@ -1420,7 +1414,7 @@
       ],
       "assetCorrections": [
         {
-          "asset": "85727ac3331e7e1c",
+          "asset": "5a690a9acbf6083e",
           "reason": "GLB YSI02436: marker interni ed esterni al piede; colonne anteriori e posteriori a passo 36 mm. Sedi ripiani e traverse mantenute alle quote del KIT01 (traverse −1.3 mm per i pezzi singoli), con normali verso l’interno.",
           "points": [
             {
@@ -1581,25 +1575,22 @@
         {
           "id": "side-front-ext",
           "snapKind": "frontale_est",
-          "compatibleWith": [
-            "accessory-face"
-          ],
+          "compatibleWith": [],
           "capacity": 1
         },
         {
           "id": "side-lateral-ext",
           "snapKind": "laterale_est",
           "compatibleWith": [
-            "accessory-side"
+            "accessory-side",
+            "accessory-face"
           ],
           "capacity": 1
         },
         {
           "id": "side-back-ext",
           "snapKind": "posteriore_est",
-          "compatibleWith": [
-            "accessory-face"
-          ],
+          "compatibleWith": [],
           "capacity": 1
         }
       ],
@@ -1625,6 +1616,1061 @@
       "review": {
         "confirmed": false,
         "notes": "Colonne anteriori e posteriori e sedi del KIT01 riportate sul nuovo fianco da 864 mm: regole meccaniche da confermare. Ripetizione dei marker INT/EST ogni 36 mm; prodotti di allestimento su INT, accessori su EST."
+      },
+      "directions": {
+        "frontale_int": [
+          -1,
+          0,
+          0
+        ],
+        "frontale_est": [
+          1,
+          0,
+          0
+        ],
+        "laterale_int": [
+          0,
+          0,
+          -1
+        ],
+        "laterale_est": [
+          0,
+          0,
+          1
+        ]
+      },
+      "mirrorPair": {
+        "axis": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "anchorPoints": [
+        "stack-bottom",
+        "base_retro"
+      ],
+      "anchorOffset": {
+        "x": 0,
+        "z": 0
+      },
+      "holeColumns": [
+        {
+          "id": "back",
+          "kind": "posteriore_int",
+          "label": "Posteriore interno",
+          "first": [
+            0,
+            0.018,
+            -0.017
+          ],
+          "pitch": [
+            0,
+            0.036,
+            0
+          ],
+          "normal": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "snapRepeats": [
+        {
+          "id": "front",
+          "snapId": "frontale_int",
+          "label": "Frontale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "front-ext",
+          "snapId": "frontale_est",
+          "label": "Frontale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-int",
+          "snapId": "laterale_int",
+          "label": "Laterale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-ext",
+          "snapId": "laterale_est",
+          "label": "Laterale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        }
+      ],
+      "sideHoleSnaps": true
+    },
+    {
+      "catalogId": "ysi01436",
+      "code": "YSI01436",
+      "label": "Fianco YSI 01436 · 504",
+      "category": "Montanti",
+      "description": "Fianco forato 504 × 360 mm in coppia specchiata.",
+      "instructions": [
+        "Ancorare il fianco al pianale da uno dei due punti di base («Base su fianco», «Base su fianco · retro»).",
+        "Creare la coppia specchiata alla distanza del pezzo da montare.",
+        "Appendere cassetti, ripiani, antine e angolari ai fori anteriori; gli angolari posteriori ai fori posteriori."
+      ],
+      "assetCorrections": [
+        {
+          "asset": "93979477c3d251bf",
+          "reason": "GLB YSI01436: il punto di base anteriore è dichiarato qui, perché il marker SNAP_SOVRAPPOSIZIONE del CAD non ha nome stabile; quello posteriore è il marker SNAP_TERRA__BASE_RETRO del file. I fori li generano la colonna di fori e le ripetizioni dei marker.",
+          "points": [
+            {
+              "id": "stack-bottom",
+              "label": "Base su fianco",
+              "kind": "sovrapposizione",
+              "position": [
+                0.36,
+                0,
+                0
+              ],
+              "normal": [
+                0,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "side-back-hole",
+          "snapKind": "posteriore_int",
+          "compatibleWith": [
+            "angle-end"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-hole",
+          "snapKind": "frontale_int",
+          "compatibleWith": [
+            "bay-end",
+            "angle-end",
+            "shelf-face",
+            "rail-face",
+            "shelf-front"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-int",
+          "snapKind": "laterale_int",
+          "compatibleWith": [
+            "shelf-side"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-ext",
+          "snapKind": "frontale_est",
+          "compatibleWith": [],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-ext",
+          "snapKind": "laterale_est",
+          "compatibleWith": [
+            "accessory-side",
+            "accessory-face"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-back-ext",
+          "snapKind": "posteriore_est",
+          "compatibleWith": [],
+          "capacity": 1
+        }
+      ],
+      "colliders": [
+        {
+          "id": "side-web",
+          "center": [
+            0,
+            0,
+            0.01425
+          ],
+          "size": [
+            0.36,
+            0.504,
+            0.0015
+          ]
+        }
+      ],
+      "bom": {
+        "code": "YSI01436",
+        "label": "Fianco YSI 01436 504x360"
+      },
+      "review": {
+        "confirmed": false,
+        "notes": "Fianco da 504 mm (14 fori a passo 36 mm) con le regole dei fori di YSI02436, senza le sedi del KIT01: regole meccaniche da confermare. Ripetizione dei marker INT/EST ogni 36 mm; prodotti di allestimento su INT, accessori su EST."
+      },
+      "directions": {
+        "frontale_int": [
+          -1,
+          0,
+          0
+        ],
+        "frontale_est": [
+          1,
+          0,
+          0
+        ],
+        "laterale_int": [
+          0,
+          0,
+          -1
+        ],
+        "laterale_est": [
+          0,
+          0,
+          1
+        ]
+      },
+      "mirrorPair": {
+        "axis": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "anchorPoints": [
+        "stack-bottom",
+        "base_retro"
+      ],
+      "anchorOffset": {
+        "x": 0,
+        "z": 0
+      },
+      "holeColumns": [
+        {
+          "id": "back",
+          "kind": "posteriore_int",
+          "label": "Posteriore interno",
+          "first": [
+            0,
+            0.018,
+            -0.017
+          ],
+          "pitch": [
+            0,
+            0.036,
+            0
+          ],
+          "normal": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "snapRepeats": [
+        {
+          "id": "front",
+          "snapId": "frontale_int",
+          "label": "Frontale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "front-ext",
+          "snapId": "frontale_est",
+          "label": "Frontale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-int",
+          "snapId": "laterale_int",
+          "label": "Laterale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-ext",
+          "snapId": "laterale_est",
+          "label": "Laterale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        }
+      ],
+      "sideHoleSnaps": true
+    },
+    {
+      "catalogId": "ysi01836",
+      "code": "YSI01836",
+      "label": "Fianco YSI 01836 · 648",
+      "category": "Montanti",
+      "description": "Fianco forato 648 × 360 mm in coppia specchiata.",
+      "instructions": [
+        "Ancorare il fianco al pianale da uno dei due punti di base («Base su fianco», «Base su fianco · retro»).",
+        "Creare la coppia specchiata alla distanza del pezzo da montare.",
+        "Appendere cassetti, ripiani, antine e angolari ai fori anteriori; gli angolari posteriori ai fori posteriori."
+      ],
+      "assetCorrections": [
+        {
+          "asset": "1504e7c0c03a399a",
+          "reason": "GLB YSI01836: il punto di base anteriore è dichiarato qui, perché il marker SNAP_SOVRAPPOSIZIONE del CAD non ha nome stabile; quello posteriore è il marker SNAP_TERRA__BASE_RETRO del file. I fori li generano la colonna di fori e le ripetizioni dei marker.",
+          "points": [
+            {
+              "id": "stack-bottom",
+              "label": "Base su fianco",
+              "kind": "sovrapposizione",
+              "position": [
+                0.36,
+                0,
+                0
+              ],
+              "normal": [
+                0,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "side-back-hole",
+          "snapKind": "posteriore_int",
+          "compatibleWith": [
+            "angle-end"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-hole",
+          "snapKind": "frontale_int",
+          "compatibleWith": [
+            "bay-end",
+            "angle-end",
+            "shelf-face",
+            "rail-face",
+            "shelf-front"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-int",
+          "snapKind": "laterale_int",
+          "compatibleWith": [
+            "shelf-side"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-ext",
+          "snapKind": "frontale_est",
+          "compatibleWith": [],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-ext",
+          "snapKind": "laterale_est",
+          "compatibleWith": [
+            "accessory-side",
+            "accessory-face"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-back-ext",
+          "snapKind": "posteriore_est",
+          "compatibleWith": [],
+          "capacity": 1
+        }
+      ],
+      "colliders": [
+        {
+          "id": "side-web",
+          "center": [
+            0,
+            0,
+            0.01425
+          ],
+          "size": [
+            0.36,
+            0.648,
+            0.0015
+          ]
+        }
+      ],
+      "bom": {
+        "code": "YSI01836",
+        "label": "Fianco YSI 01836 648x360"
+      },
+      "review": {
+        "confirmed": false,
+        "notes": "Fianco da 648 mm (18 fori a passo 36 mm) con le regole dei fori di YSI02436, senza le sedi del KIT01: regole meccaniche da confermare. Ripetizione dei marker INT/EST ogni 36 mm; prodotti di allestimento su INT, accessori su EST."
+      },
+      "directions": {
+        "frontale_int": [
+          -1,
+          0,
+          0
+        ],
+        "frontale_est": [
+          1,
+          0,
+          0
+        ],
+        "laterale_int": [
+          0,
+          0,
+          -1
+        ],
+        "laterale_est": [
+          0,
+          0,
+          1
+        ]
+      },
+      "mirrorPair": {
+        "axis": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "anchorPoints": [
+        "stack-bottom",
+        "base_retro"
+      ],
+      "anchorOffset": {
+        "x": 0,
+        "z": 0
+      },
+      "holeColumns": [
+        {
+          "id": "back",
+          "kind": "posteriore_int",
+          "label": "Posteriore interno",
+          "first": [
+            0,
+            0.018,
+            -0.017
+          ],
+          "pitch": [
+            0,
+            0.036,
+            0
+          ],
+          "normal": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "snapRepeats": [
+        {
+          "id": "front",
+          "snapId": "frontale_int",
+          "label": "Frontale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "front-ext",
+          "snapId": "frontale_est",
+          "label": "Frontale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-int",
+          "snapId": "laterale_int",
+          "label": "Laterale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-ext",
+          "snapId": "laterale_est",
+          "label": "Laterale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        }
+      ],
+      "sideHoleSnaps": true
+    },
+    {
+      "catalogId": "ysi02136",
+      "code": "YSI02136",
+      "label": "Fianco YSI 02136 · 756",
+      "category": "Montanti",
+      "description": "Fianco forato 756 × 360 mm in coppia specchiata.",
+      "instructions": [
+        "Ancorare il fianco al pianale da uno dei due punti di base («Base su fianco», «Base su fianco · retro»).",
+        "Creare la coppia specchiata alla distanza del pezzo da montare.",
+        "Appendere cassetti, ripiani, antine e angolari ai fori anteriori; gli angolari posteriori ai fori posteriori."
+      ],
+      "assetCorrections": [
+        {
+          "asset": "d9bbb44b95c4621b",
+          "reason": "GLB YSI02136: il punto di base anteriore è dichiarato qui, perché il marker SNAP_SOVRAPPOSIZIONE del CAD non ha nome stabile; quello posteriore è il marker SNAP_TERRA__BASE_RETRO del file. I fori li generano la colonna di fori e le ripetizioni dei marker.",
+          "points": [
+            {
+              "id": "stack-bottom",
+              "label": "Base su fianco",
+              "kind": "sovrapposizione",
+              "position": [
+                0.36,
+                0,
+                0
+              ],
+              "normal": [
+                0,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "side-back-hole",
+          "snapKind": "posteriore_int",
+          "compatibleWith": [
+            "angle-end"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-hole",
+          "snapKind": "frontale_int",
+          "compatibleWith": [
+            "bay-end",
+            "angle-end",
+            "shelf-face",
+            "rail-face",
+            "shelf-front"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-int",
+          "snapKind": "laterale_int",
+          "compatibleWith": [
+            "shelf-side"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-ext",
+          "snapKind": "frontale_est",
+          "compatibleWith": [],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-ext",
+          "snapKind": "laterale_est",
+          "compatibleWith": [
+            "accessory-side",
+            "accessory-face"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-back-ext",
+          "snapKind": "posteriore_est",
+          "compatibleWith": [],
+          "capacity": 1
+        }
+      ],
+      "colliders": [
+        {
+          "id": "side-web",
+          "center": [
+            0,
+            0,
+            0.01425
+          ],
+          "size": [
+            0.36,
+            0.756,
+            0.0015
+          ]
+        }
+      ],
+      "bom": {
+        "code": "YSI02136",
+        "label": "Fianco YSI 02136 756x360"
+      },
+      "review": {
+        "confirmed": false,
+        "notes": "Fianco da 756 mm (21 fori a passo 36 mm) con le regole dei fori di YSI02436, senza le sedi del KIT01: regole meccaniche da confermare. Ripetizione dei marker INT/EST ogni 36 mm; prodotti di allestimento su INT, accessori su EST."
+      },
+      "directions": {
+        "frontale_int": [
+          -1,
+          0,
+          0
+        ],
+        "frontale_est": [
+          1,
+          0,
+          0
+        ],
+        "laterale_int": [
+          0,
+          0,
+          -1
+        ],
+        "laterale_est": [
+          0,
+          0,
+          1
+        ]
+      },
+      "mirrorPair": {
+        "axis": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "anchorPoints": [
+        "stack-bottom",
+        "base_retro"
+      ],
+      "anchorOffset": {
+        "x": 0,
+        "z": 0
+      },
+      "holeColumns": [
+        {
+          "id": "back",
+          "kind": "posteriore_int",
+          "label": "Posteriore interno",
+          "first": [
+            0,
+            0.018,
+            -0.017
+          ],
+          "pitch": [
+            0,
+            0.036,
+            0
+          ],
+          "normal": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "snapRepeats": [
+        {
+          "id": "front",
+          "snapId": "frontale_int",
+          "label": "Frontale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "front-ext",
+          "snapId": "frontale_est",
+          "label": "Frontale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-int",
+          "snapId": "laterale_int",
+          "label": "Laterale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-ext",
+          "snapId": "laterale_est",
+          "label": "Laterale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        }
+      ],
+      "sideHoleSnaps": true
+    },
+    {
+      "catalogId": "ysi02736",
+      "code": "YSI02736",
+      "label": "Fianco YSI 02736 · 972",
+      "category": "Montanti",
+      "description": "Fianco forato 972 × 360 mm in coppia specchiata.",
+      "instructions": [
+        "Ancorare il fianco al pianale da uno dei due punti di base («Base su fianco», «Base su fianco · retro»).",
+        "Creare la coppia specchiata alla distanza del pezzo da montare.",
+        "Appendere cassetti, ripiani, antine e angolari ai fori anteriori; gli angolari posteriori ai fori posteriori."
+      ],
+      "assetCorrections": [
+        {
+          "asset": "3927ecf0f2fdaaa9",
+          "reason": "GLB YSI02736: il punto di base anteriore è dichiarato qui, perché il marker SNAP_SOVRAPPOSIZIONE del CAD non ha nome stabile; quello posteriore è il marker SNAP_TERRA__BASE_RETRO del file. I fori li generano la colonna di fori e le ripetizioni dei marker.",
+          "points": [
+            {
+              "id": "stack-bottom",
+              "label": "Base su fianco",
+              "kind": "sovrapposizione",
+              "position": [
+                0.36,
+                0,
+                0
+              ],
+              "normal": [
+                0,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "side-back-hole",
+          "snapKind": "posteriore_int",
+          "compatibleWith": [
+            "angle-end"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-hole",
+          "snapKind": "frontale_int",
+          "compatibleWith": [
+            "bay-end",
+            "angle-end",
+            "shelf-face",
+            "rail-face",
+            "shelf-front"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-int",
+          "snapKind": "laterale_int",
+          "compatibleWith": [
+            "shelf-side"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-ext",
+          "snapKind": "frontale_est",
+          "compatibleWith": [],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-ext",
+          "snapKind": "laterale_est",
+          "compatibleWith": [
+            "accessory-side",
+            "accessory-face"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-back-ext",
+          "snapKind": "posteriore_est",
+          "compatibleWith": [],
+          "capacity": 1
+        }
+      ],
+      "colliders": [
+        {
+          "id": "side-web",
+          "center": [
+            0,
+            0,
+            0.01425
+          ],
+          "size": [
+            0.36,
+            0.972,
+            0.0015
+          ]
+        }
+      ],
+      "bom": {
+        "code": "YSI02736",
+        "label": "Fianco YSI 02736 972x360"
+      },
+      "review": {
+        "confirmed": false,
+        "notes": "Fianco da 972 mm (27 fori a passo 36 mm) con le regole dei fori di YSI02436, senza le sedi del KIT01: regole meccaniche da confermare. Ripetizione dei marker INT/EST ogni 36 mm; prodotti di allestimento su INT, accessori su EST."
+      },
+      "directions": {
+        "frontale_int": [
+          -1,
+          0,
+          0
+        ],
+        "frontale_est": [
+          1,
+          0,
+          0
+        ],
+        "laterale_int": [
+          0,
+          0,
+          -1
+        ],
+        "laterale_est": [
+          0,
+          0,
+          1
+        ]
+      },
+      "mirrorPair": {
+        "axis": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "anchorPoints": [
+        "stack-bottom",
+        "base_retro"
+      ],
+      "anchorOffset": {
+        "x": 0,
+        "z": 0
+      },
+      "holeColumns": [
+        {
+          "id": "back",
+          "kind": "posteriore_int",
+          "label": "Posteriore interno",
+          "first": [
+            0,
+            0.018,
+            -0.017
+          ],
+          "pitch": [
+            0,
+            0.036,
+            0
+          ],
+          "normal": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "snapRepeats": [
+        {
+          "id": "front",
+          "snapId": "frontale_int",
+          "label": "Frontale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "front-ext",
+          "snapId": "frontale_est",
+          "label": "Frontale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-int",
+          "snapId": "laterale_int",
+          "label": "Laterale interno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        },
+        {
+          "id": "lateral-ext",
+          "snapId": "laterale_est",
+          "label": "Laterale esterno",
+          "pitch": [
+            0,
+            0.036,
+            0
+          ]
+        }
+      ],
+      "sideHoleSnaps": true
+    },
+    {
+      "catalogId": "ysi02836",
+      "code": "YSI02836",
+      "label": "Fianco YSI 02836 · 1008",
+      "category": "Montanti",
+      "description": "Fianco forato 1008 × 360 mm in coppia specchiata.",
+      "instructions": [
+        "Ancorare il fianco al pianale da uno dei due punti di base («Base su fianco», «Base su fianco · retro»).",
+        "Creare la coppia specchiata alla distanza del pezzo da montare.",
+        "Appendere cassetti, ripiani, antine e angolari ai fori anteriori; gli angolari posteriori ai fori posteriori."
+      ],
+      "assetCorrections": [
+        {
+          "asset": "5df671ae31e3fed7",
+          "reason": "GLB YSI02836: il punto di base anteriore è dichiarato qui, perché il marker SNAP_SOVRAPPOSIZIONE del CAD non ha nome stabile; quello posteriore è il marker SNAP_TERRA__BASE_RETRO del file. I fori li generano la colonna di fori e le ripetizioni dei marker.",
+          "points": [
+            {
+              "id": "stack-bottom",
+              "label": "Base su fianco",
+              "kind": "sovrapposizione",
+              "position": [
+                0.36,
+                0,
+                0
+              ],
+              "normal": [
+                0,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "side-back-hole",
+          "snapKind": "posteriore_int",
+          "compatibleWith": [
+            "angle-end"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-hole",
+          "snapKind": "frontale_int",
+          "compatibleWith": [
+            "bay-end",
+            "angle-end",
+            "shelf-face",
+            "rail-face",
+            "shelf-front"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-int",
+          "snapKind": "laterale_int",
+          "compatibleWith": [
+            "shelf-side"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-front-ext",
+          "snapKind": "frontale_est",
+          "compatibleWith": [],
+          "capacity": 1
+        },
+        {
+          "id": "side-lateral-ext",
+          "snapKind": "laterale_est",
+          "compatibleWith": [
+            "accessory-side",
+            "accessory-face"
+          ],
+          "capacity": 1
+        },
+        {
+          "id": "side-back-ext",
+          "snapKind": "posteriore_est",
+          "compatibleWith": [],
+          "capacity": 1
+        }
+      ],
+      "colliders": [
+        {
+          "id": "side-web",
+          "center": [
+            0,
+            0,
+            0.01425
+          ],
+          "size": [
+            0.36,
+            1.008,
+            0.0015
+          ]
+        }
+      ],
+      "bom": {
+        "code": "YSI02836",
+        "label": "Fianco YSI 02836 1008x360"
+      },
+      "review": {
+        "confirmed": false,
+        "notes": "Fianco da 1008 mm (28 fori a passo 36 mm) con le regole dei fori di YSI02436, senza le sedi del KIT01: regole meccaniche da confermare. Ripetizione dei marker INT/EST ogni 36 mm; prodotti di allestimento su INT, accessori su EST."
       },
       "directions": {
         "frontale_int": [
@@ -1893,7 +2939,7 @@
       "description": "Traversa del KIT 01, lunga 1006 mm.",
       "assetCorrections": [
         {
-          "asset": "ef868132b4a19286",
+          "asset": "c3eeaf96ab6e6df9",
           "reason": "Marker numerati in ordine di lettura: una riesportazione li rinumera. Estremità dichiarate al centro delle facce di testa.",
           "points": [
             {
@@ -1941,7 +2987,7 @@
         },
         {
           "id": "rail-face",
-          "snapKind": "frontale",
+          "snapKind": "frontale_est",
           "compatibleWith": [
             "side-front-hole"
           ],
@@ -1968,7 +3014,8 @@
         "label": "Traversa XHA 40100"
       },
       "review": {
-        "confirmed": false
+        "confirmed": false,
+        "notes": "Il GLB del 9/12/2026 chiama il marker di facciata SNAP_FRONTALE_EST e lo porta sull’estremità a +Z: il connettore rail-face lo segue, ma resta compatibile con i fori anteriori interni del fianco come prima. Da confermare se la traversa va sui fori esterni."
       }
     },
     {
@@ -1982,8 +3029,7 @@
           "id": "accessory-face",
           "snapKind": "frontale",
           "compatibleWith": [
-            "side-front-ext",
-            "side-back-ext"
+            "side-lateral-ext"
           ],
           "capacity": 1,
           "insertionDepth": 0.03,

@@ -77,6 +77,10 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
   const pair = mirrorPairConstraint(item)
   const up = snapStepPreview(state, item.id, 1)
   const down = snapStepPreview(state, item.id, -1)
+  // Sideways on the outer face of the side panel, one row of holes at a time.
+  const forward = snapStepPreview(state, item.id, 1, 'across')
+  const back = snapStepPreview(state, item.id, -1, 'across')
+  const sideStep = Math.round((forward?.step || back?.step || 0) * 1000)
   const editable = !hostReadOnly && !state.readOnly && !state.walkMode
   const series = editable ? seriesParts(state, [item.id]) : { error: 'Sola lettura' }
   const canAddHere = editable && canAddOnPoints(state, item.id)
@@ -96,6 +100,14 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
             <button className="cfg-button" disabled={hostReadOnly || !up?.valid} title={up?.error ?? 'Sposta al foro superiore'} onClick={() => stepItemSnap(storeApi, item.id, 1)}>↑ Sposta su</button>
           </div>
           {(!down?.valid || !up?.valid) && <small>{!down?.valid ? `Giù: ${down?.error ?? 'Non disponibile'}. ` : ''}{!up?.valid ? `Su: ${up?.error ?? 'Non disponibile'}` : ''}</small>}
+        </div>}
+        {(forward || back) && <div className="cfg-snap-step">
+          <span className="cfg-property-label">Scorri di lato sui fori esterni{sideStep ? ` · passo ${sideStep} mm` : ''}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="cfg-button" disabled={hostReadOnly || !back?.valid} title={back?.error ?? 'Sposta alla fila di fori verso il retro del fianco'} onClick={() => stepItemSnap(storeApi, item.id, -1, 'across')}>← Retro</button>
+            <button className="cfg-button" disabled={hostReadOnly || !forward?.valid} title={forward?.error ?? 'Sposta alla fila di fori verso il fronte del fianco'} onClick={() => stepItemSnap(storeApi, item.id, 1, 'across')}>Fronte →</button>
+          </div>
+          {(!back?.valid || !forward?.valid) && <small>{!back?.valid ? `Retro: ${back?.error ?? 'Non disponibile'}. ` : ''}{!forward?.valid ? `Fronte: ${forward?.error ?? 'Non disponibile'}` : ''}</small>}
         </div>}
         <button className="cfg-button cfg-primary" disabled={readOnly || !canAttach} onClick={() => beginAttachment(storeApi, item.id)} title={canAttach ? 'Scegli i punti di snap direttamente nella scena' : 'Nessun punto di snap disponibile'}><Icon name="link" size={16} />Aggancia nella scena<Icon name="arrow" size={15} /></button>
         {canAddHere && <AddOnHoleActions view={state} hostId={item.id} />}

@@ -7,10 +7,21 @@ import { connectionsAtPose, connectorForSnap, definitionFor } from '../assembly/
 import { validateConfiguration } from '../assembly/validation'
 import { itemHeight } from './assemblyPlacement'
 import { restoreLiveItems } from './itemMovement'
-import { holeRowStep, isHoleRowJoint, isHoleSupport } from './holeRows'
+import { holeColumnStep, holeRowStep, isHoleRowJoint, isHoleSupport } from './holeRows'
 
-/** Move the mounted part along its support rows, leaving the supporting frame fixed. */
-export function snapStepPreview(state: AssemblyView, id: string, direction: -1 | 1) {
+/**
+ * `row`: one hole up or down the rows the part hangs on. `across`: one row
+ * sideways on the outer face of the side panel (towards its front flange for
+ * a positive direction), at the same height.
+ */
+export type SnapStepAxis = 'row' | 'across'
+
+/**
+ * Move the mounted part along its support rows, leaving the supporting frame
+ * fixed. Null when the part offers no such step: it hangs on no hole row, or,
+ * sideways, on holes with no row beside them.
+ */
+export function snapStepPreview(state: AssemblyView, id: string, direction: -1 | 1, axis: SnapStepAxis = 'row') {
   const project = state.project
   if (!project || isHoleSupport(state, project.items.find((item) => item.id === id)?.catalogId ?? '')) return null
   const current = jointsOf(project)
@@ -18,6 +29,13 @@ export function snapStepPreview(state: AssemblyView, id: string, direction: -1 |
   const members = assemblyMembers(project.items, current.filter((joint) => !supports.includes(joint)), id)
   const boundary = current.filter((joint) => members.has(joint.sourceItemId) !== members.has(joint.targetItemId))
   if (!boundary.length) return null
+  const fixedEnd = (joint: Joint) => members.has(joint.sourceItemId)
+    ? { itemId: joint.targetItemId, pointId: joint.targetPointId } : { itemId: joint.sourceItemId, pointId: joint.sourcePointId }
+  const stepOf = (joint: Joint, steps: number) => {
+    const end = fixedEnd(joint)
+    return (axis === 'across' ? holeColumnStep : holeRowStep)(state, end.itemId, end.pointId, steps)
+  }
+  if (axis === 'across' && boundary.some((joint) => !stepOf(joint, 0))) return null
   const rejected = (error: string) => ({ valid: false as const, error, patches: [], joints: current, step: 0 })
   if (state.readOnly || state.walkMode || state.attachment || state.seriesDraft) return rejected('Il componente non è modificabile')
   const moving = project.items.filter((item) => members.has(item.id))
@@ -27,7 +45,7 @@ export function snapStepPreview(state: AssemblyView, id: string, direction: -1 |
   for (const joint of boundary) {
     if (!isResolvedJoint(joint)) return rejected('Attendi il caricamento degli agganci')
     const sourceFixed = !members.has(joint.sourceItemId)
-    const support = holeRowStep(state, sourceFixed ? joint.sourceItemId : joint.targetItemId, sourceFixed ? joint.sourcePointId : joint.targetPointId, direction)
+    const support = stepOf(joint, direction)
     if (!support) return rejected('Gli agganci non consentono lo scorrimento sul fianco')
     if ('error' in support) return rejected(support.error)
     const { item, after, change } = support
@@ -53,14 +71,16 @@ export function snapStepPreview(state: AssemblyView, id: string, direction: -1 |
   const issue = validateConfiguration(withJoints(project, items, joints), state.catalog, state.assemblyManifest, {
     itemSnaps: state.itemSnaps, itemRules: state.itemRules, itemSizes: state.itemSizes, enclosureBounds: state.interiorBBox,
   }).find((entry) => entry.level === 'error' && entry.itemIds.some((itemId) => members.has(itemId)))
-  return { valid: !issue, error: issue?.message, patches, joints, step: Math.abs(delta[1]) }
+  return { valid: !issue, error: issue?.message, patches, joints, step: Math.hypot(...delta) }
 }
 
-export function stepItemSnap(store: ConfiguratorStore, id: string, direction: -1 | 1): boolean {
-  const result = snapStepPreview(store.getState(), id, direction)
+export function stepItemSnap(store: ConfiguratorStore, id: string, direction: -1 | 1, axis: SnapStepAxis = 'row'): boolean {
+  const result = snapStepPreview(store.getState(), id, direction, axis)
   if (!result?.valid) return false
   store.getState().commitJoints(result.patches, result.joints)
   restoreLiveItems(store.getState())
-  store.setState({ interactionNotice: `Spostato di un foro verso ${direction > 0 ? 'l’alto' : 'il basso'}` })
+  store.setState({ interactionNotice: axis === 'across'
+    ? `Spostato di ${Math.round(result.step * 1000)} mm verso ${direction > 0 ? 'il fronte' : 'il retro'} del fianco`
+    : `Spostato di un foro verso ${direction > 0 ? 'l’alto' : 'il basso'}` })
   return true
 }

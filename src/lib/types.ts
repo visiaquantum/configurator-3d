@@ -576,6 +576,18 @@ export interface InspectorProps {
   theme?: ConfiguratorTheme
 }
 
+/** Props of `OperationPanel`, the guide of the operation in progress. */
+export interface OperationPanelProps {
+  /**
+   * `floating` (default): the card the configurator shows over the scene.
+   * `embedded`: flat, full width, for a host's sidebar; render it inside the
+   * configurator's store provider, next to a mounted `Configurator3D`.
+   */
+  variant?: 'floating' | 'embedded'
+  /** Palette of an embedded panel; pass the configurator's `theme`. Default: light. */
+  theme?: ConfiguratorTheme
+}
+
 export interface Configurator3DProps {
   /** Palette for the built-in panels and scene background. Default: light. */
   theme?: ConfiguratorTheme
@@ -625,6 +637,13 @@ export interface Configurator3DProps {
    * in its own panel.
    */
   showInspector?: boolean
+  /**
+   * Show the guide of the operation in progress (attachment, anchoring, add on
+   * a hole, series) floating over the scene (top left). Default: true. Set
+   * false when the host renders `<OperationPanel variant="embedded" />` in its
+   * own panel; the right-click menu and the closing notice stay on the scene.
+   */
+  showOperationPanel?: boolean
   /** Show the top-right toolbar with Save / PNG / GLB / PDF buttons. Default: true. */
   showToolbar?: boolean
   /** Show the top-center hints bar (gizmo mode + undo/redo counters). Default: true. */

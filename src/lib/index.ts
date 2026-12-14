@@ -3,19 +3,24 @@ export { Configurator3D } from './Configurator3D'
 export { Icon } from './ui/Icon'
 /** The selection's panel, to embed in a host sidebar (`variant="embedded"`, `showInspector={false}`). */
 export { Inspector } from './ui/Inspector'
+/** The guide of the operation in progress, to embed in a host sidebar (`variant="embedded"`, `showOperationPanel={false}`). */
+export { OperationPanel } from './ui/OperationPanel'
 export type { IconName } from './ui/Icon'
+/** The matching of the built-in search fields, for a host list that should find the same way. */
+export { searchMatcher } from './util/search'
 export { themeStyles } from './ui/theme'
 export { createEnclosureCutaway } from './scene/enclosureCutaway'
 export { useConfiguratorStore, useConfiguratorStoreApi, createConfiguratorStore } from './state/store'
 export type { ConfiguratorStore, ConfiguratorState, CameraPreset, CameraProjection } from './state/store'
-export { selectAssemblyView, selectCanMove, selectCollisionBounds, selectEffectiveAnchors, selectJoints, selectSelectedItem, selectSelectionIds } from './state/selectors'
-export type { AssemblyView } from './state/selectors'
+export { selectAssemblyView, selectCanMove, selectCollisionBounds, selectEffectiveAnchors, selectJoints, selectOperation, selectSelectedItem, selectSelectionIds } from './state/selectors'
+export type { AssemblyView, Operation } from './state/selectors'
 export { isResolvedJoint, jointsOf, pendingJoints } from './assembly/graph'
 export type { Joint } from './assembly/graph'
 export { beginAttachment, chooseAttachmentPoint, chooseAttachmentTarget, chooseAttachmentAnchor, setAttachmentAnchorDistance, attachToItemsInstead, backAttachment, attachmentPoints, attachmentPointStates, attachmentDestinationStates, attachmentTargetStates, computeAttachmentPreview, computeAnchorPlacement, isAnchorPoint, selectAttachmentPoint, confirmAttachment } from './scene/attachment'
 export type { AttachmentInteraction, AttachmentPointState, AttachmentPointStatus, AttachmentTargetState } from './scene/attachment'
 export { snapStepPreview, stepItemSnap } from './scene/snapStep'
-export { holeRowStep, isHoleSupport } from './scene/holeRows'
+export type { SnapStepAxis } from './scene/snapStep'
+export { holeColumnStep, holeRowStep, isHoleSupport } from './scene/holeRows'
 export type { HoleRowStep } from './scene/holeRows'
 export { copySelection, pasteClipboard, duplicateSelection, selectAssembly } from './scene/clipboard'
 export type { ClipboardContent } from './scene/clipboard'
@@ -181,6 +186,7 @@ export type {
   ConfiguratorTelemetryEvent,
   Configurator3DProps,
   InspectorProps,
+  OperationPanelProps,
   ConfiguratorTheme,
   ConfiguratorHandle,
   IsometricView,

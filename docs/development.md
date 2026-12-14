@@ -35,6 +35,8 @@ Il pacchetto è `UNLICENSED` e privato (`"private": true`): si distribuisce come
 
 Il click sinistro seleziona un componente e apre le sue proprietà: nella demo nella scheda «Componente» della sidebar destra (il catalogo resta nella scheda accanto), con `showInspector` attivo nel pannello sopra la scena. Per unirlo a un altro pezzo usare il tasto destro → **Aggancia nella scena**, oppure il pulsante nell'Inspector:
 
+La guida dell'operazione (aggancio, ancoraggio, aggiunta su un foro, serie) si apre nella stessa scheda della sidebar, che ne prende il nome («Aggancio», «Ancoraggio», «Aggiungi», «Serie») e torna in primo piano a ogni passo; i suoi elenchi di punti e componenti hanno un campo «Cerca» (tutte le parole, in qualsiasi ordine, senza distinguere maiuscole e accenti; `Esc` lo svuota, a campo vuoto annulla l'operazione), e la ricerca del catalogo resta fissa in cima alla scheda «Catalogo»; con `showOperationPanel` attivo sta invece sopra la scena, in alto a sinistra.
+
 1. Cliccare uno snap azzurro sul componente di partenza.
 2. Passare sui pezzi compatibili, che si evidenziano in azzurro, e cliccare il destinatario.
 3. Passare su uno snap del destinatario per vedere l'anteprima verde o rossa; cliccare per confermare un aggancio valido.
@@ -130,3 +132,12 @@ blocca l'intero comando. Non si saltano fori. Sono preservati INT/EST,
 connettori, doppio aggancio e specchiatura. Il comando opera anche se il
 supporto è bloccato, purché i componenti effettivamente spostati siano liberi.
 Le sedi specifiche del KIT prive di una serie ripetuta non offrono questo comando.
+
+Un componente appeso alla faccia esterna del fianco (fori `laterale_est`) ha
+anche «← Retro» / «Fronte →»: `snapStepPreview(..., 'across')` e
+`stepItemSnap(..., 'across')` lo portano alla fila di fori accanto, alla stessa
+quota (`holeColumnStep` in `scene/holeRows.ts`). Il passo è quello dei fori
+rilevati dal GLB, 50 mm sui fianchi Syncro. Valgono gli stessi controlli dello
+spostamento verticale. Il comando non compare su fori interni, sulle lamiere
+frontale e posteriore (una sola fila) e sulle righe `snapRepeats` senza fori
+rilevati.

@@ -404,7 +404,8 @@ la vecchia colonna frontale con coordinate e spessore fissi. La funzione generic
 `auto-snap-grid` resta disponibile per altri asset e integrazioni esistenti.
 
 I connettori del manifest limitano cassetti, ripiani, antine e traverse agli
-interni; PTBM-31 al frontale esterno e PTBM-26 al laterale esterno. I punti
+interni; PTBM-31 e PTBM-26 al laterale esterno (la facciata esterna del
+fianco): i fori esterni di flangia frontale e posteriore non accettano prodotti. I punti
 posteriori senza marker, la sovrapposizione, l'appoggio superiore e le sedi
 nominate del KIT conservano le loro definizioni specifiche. Le sedi del KIT
 sono interne e distinte dalle serie generate dai marker.

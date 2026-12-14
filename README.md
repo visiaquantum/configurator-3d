@@ -92,14 +92,14 @@ Formati completi di catalogo, manifest e progetto: [examples/react-integration/p
 | `initialItems` | `[]` | Pezzi già presenti all'apertura. |
 | `readOnly` | `false` | Solo visualizzazione. |
 | `theme` | `'light'` | `'light'` o `'dark'`. |
-| `showInspector`, `showToolbar`, `showHints` | `true` | Pannelli integrati. |
+| `showInspector`, `showOperationPanel`, `showToolbar`, `showHints` | `true` | Pannelli integrati. |
 | `onChange` | — | Progetto aggiornato a ogni modifica. |
 | `onSave` | — | Click su **Salva** nella toolbar. |
 | `onValidationChange` | — | Errori e avvisi di montaggio. |
 
 Elenco completo con commenti: tipo `Configurator3DProps` in [src/lib/types.ts](src/lib/types.ts).
 
-### Pannello del componente nella sidebar della pagina
+### Pannelli del componente e dell'operazione nella sidebar della pagina
 
 Il pannello del componente selezionato (proprietà, aggancio, copia/serie, blocco)
 può stare nella sidebar della pagina invece che sopra la scena: `showInspector={false}`
@@ -108,10 +108,26 @@ dentro lo stesso `ConfiguratorStoreProvider`. Le scorciatoie da tastiera funzion
 anche con il focus nel pannello. La demo lo mostra nella scheda «Componente»
 accanto al catalogo.
 
+Lo stesso vale per la guida dell'operazione in corso (aggancio, ancoraggio al
+veicolo, aggiunta su un foro, serie): `showOperationPanel={false}` sul configuratore
+e `<OperationPanel variant="embedded" theme={theme} />` nella sidebar, così la scena
+resta libera. `selectOperation` dice quale operazione è aperta (`attach`, `anchor`,
+`add`, `series`, oppure `null`). Sulla scena restano solo il menu del tasto destro
+e l'avviso di operazione conclusa. Ogni elenco della guida (punti, componenti
+destinatari, componenti da aggiungere) ha un campo di ricerca: `searchMatcher`
+è lo stesso confronto, per gli elenchi della pagina. La demo la mostra nella stessa scheda del
+componente, che prende il nome dell'operazione.
+
 ```tsx
+const operation = useConfiguratorStore(selectOperation)
+
 <ConfiguratorStoreProvider store={store}>
-  <Configurator3D showInspector={false} theme={theme} … />
-  <aside>{selectedId && <Inspector variant="embedded" theme={theme} />}</aside>
+  <Configurator3D showInspector={false} showOperationPanel={false} theme={theme} … />
+  <aside>
+    {operation
+      ? <OperationPanel variant="embedded" theme={theme} />
+      : selectedId && <Inspector variant="embedded" theme={theme} />}
+  </aside>
 </ConfiguratorStoreProvider>
 ```
 
