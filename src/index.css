@@ -81,6 +81,21 @@ html, body, #root {
 .app-assistant-turn.pending { color: var(--cfg-text-muted); font-style: italic; }
 .app-assistant-shape { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px; border: 1px solid var(--cfg-line); border-radius: 8px; }
 .app-assistant-shape button { display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 8px 11px; border: 1px solid var(--cfg-brand); border-radius: 6px; background: var(--cfg-brand); color: var(--cfg-on-primary); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.app-assistant-plan { margin-top: 8px; border: 1px solid var(--cfg-line); border-radius: 8px; overflow: hidden; }
+.app-assistant-plan ol, .app-assistant-plan ul { margin: 0; padding: 0; list-style: none; }
+.app-assistant-plan ol li { display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px; font-size: 12px; line-height: 1.45; }
+.app-assistant-plan ol li + li { border-top: 1px solid var(--cfg-line); }
+.app-assistant-plan ol li > span { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; margin-top: 0; border-radius: 50%; background: var(--cfg-surface-muted); color: var(--cfg-text-muted); font-size: 10px; font-weight: 600; }
+.app-assistant-plan ol li.done > span { background: var(--cfg-brand); color: var(--cfg-on-primary); }
+.app-assistant-plan ol li.failed { color: var(--cfg-error); }
+.app-assistant-plan ol li.failed > span { background: var(--cfg-error); color: var(--cfg-on-primary); }
+.app-assistant-plan ol li.skipped, .app-assistant-plan ol li.waiting { color: var(--cfg-text-muted); }
+.app-assistant-plan-issues { padding: 7px 10px !important; border-top: 1px solid var(--cfg-line); color: var(--cfg-error); font-size: 11px; line-height: 1.5; }
+.app-assistant-plan footer { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--cfg-line); background: var(--cfg-surface-muted); }
+.app-assistant-plan footer small { flex: 1; color: var(--cfg-text-muted); font-size: 11px; }
+.app-assistant-plan footer button { display: flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 6px 10px; border: 1px solid var(--cfg-line); border-radius: 6px; background: var(--cfg-surface); color: var(--cfg-text-secondary); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.app-assistant-plan footer button.primary { border-color: var(--cfg-brand); background: var(--cfg-brand); color: var(--cfg-on-primary); }
+.app-assistant-plan footer button:disabled { opacity: .5; cursor: default; }
 .app-assistant-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid var(--cfg-line); color: var(--cfg-text-muted); font-size: 11px; }
 .app-assistant-suggestions button { padding: 6px 10px; border: 1px solid var(--cfg-line); border-radius: 14px; background: var(--cfg-surface); color: var(--cfg-text-secondary); font: 12px Inter, system-ui, sans-serif; cursor: pointer; }
 .app-assistant-suggestions button:hover { border-color: var(--cfg-accent-line); color: var(--cfg-text); }

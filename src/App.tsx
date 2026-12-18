@@ -7,8 +7,11 @@ import {
   compatibleCatalogIds,
   loadCatalogRevision,
   parseProject,
+  parseScenePlan,
   parseShapeRecipe,
   productCompatibility,
+  runScenePlan,
+  sceneBrief,
   searchMatcher,
   selectOperation,
   selectSelectionIds,
@@ -34,6 +37,9 @@ import type {
   ProjectData,
   ProjectIssue,
   ProjectMetadata,
+  SceneAction,
+  ScenePlan,
+  ScenePlanResult,
   ShapeRecipe,
 } from './lib'
 
@@ -46,15 +52,16 @@ import type {
 const CATALOG_URL = '/catalog/current.json'
 
 /**
- * Backend of the assistant: `POST { messages }` → `{ reply, recipe? }`, the
- * recipe being an object the language model made of primitives. The API key
- * lives there, never in the page.
+ * Backend of the assistant: `POST { messages, context }` → `{ reply, actions?,
+ * recipe? }`. `actions` are the steps of a scene plan, which the page runs
+ * with the editor's commands; the recipe is an object the language model
+ * made of primitives. The API key lives there, never in the page.
  */
 const ASSISTANT_URL = '/api/generate'
 /** The backend's limits, applied before sending. */
 const ASSISTANT_LIMITS = { text: 2000, turns: 30, files: 4, bytes: 3_000_000 }
 const ASSISTANT_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp,image/gif,text/*,.txt,.md,.csv,.json'
-const ASSISTANT_SUGGESTIONS = ['Estintore a polvere da 6 kg', 'Tanica blu da 20 litri', 'Cubo di 30 cm di lato']
+const ASSISTANT_SUGGESTIONS = ['Monta due fianchi a sinistra e riempili di cassetti', 'Estintore a polvere da 6 kg', 'Tanica blu da 20 litri']
 const ASSISTANT_SHORTCUT = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
 const PROJECT_METADATA: ProjectMetadata = { name: 'Nuovo allestimento' }
@@ -401,7 +408,31 @@ function ProductCard({ product, disabled, onAdd, compatibility }: {
 interface AssistantFile { name: string; type: string; size: number; /** Base64. */ data: string }
 type AssistantTurn =
   | { role: 'user'; text: string; files: AssistantFile[] }
-  | { role: 'assistant'; text: string; recipe?: ShapeRecipe; failed?: boolean }
+  | {
+    role: 'assistant'; text: string; recipe?: ShapeRecipe; failed?: boolean
+    /** The steps the model asked for, and how running them went. */
+    actions?: ScenePlan; run?: 'running' | ScenePlanResult
+    /** The project the run left: while it is still the current one, one undo takes the run back. */
+    after?: ProjectData | null; undone?: boolean
+  }
+
+const STEP_LABELS: Record<SceneAction['op'], string> = {
+  add: 'Aggiungi', anchor: 'Ancora al veicolo', mirror: 'Crea il gemello speculare', fill: 'Riempi', hang: 'Appendi',
+  attach: 'Aggancia', rotate: 'Ruota', cut: 'Taglia sul passaruota', remove: 'Rimuovi',
+}
+
+/** What running a plan gave, as the model reads it in the next turn. */
+function planOutcome(turn: Extract<AssistantTurn, { role: 'assistant' }>): string | undefined {
+  if (!turn.actions) return undefined
+  if (!turn.run || turn.run === 'running') return 'Not run.'
+  const { steps, refs, issues } = turn.run
+  return [
+    ...steps.map((step, index) => `${index + 1}. ${step.action.op}: ${step.status === 'done' ? 'done' : step.status === 'failed' ? 'FAILED' : 'not run'} - ${step.message}${step.itemIds.length ? ` [items: ${step.itemIds.join(', ')}]` : ''}`),
+    ...(Object.keys(refs).length ? [`Names: ${Object.entries(refs).map(([name, id]) => `${name} = ${id}`).join(', ')}`] : []),
+    issues.length ? `Validation errors now: ${issues.join(' | ')}` : 'No validation errors.',
+    ...(turn.undone ? ['The user then undid all of these steps.'] : []),
+  ].join('\n').slice(0, 6000)
+}
 
 const isAssistantDocument = (file: File) => file.type === 'application/pdf' || /^image\/(png|jpeg|webp|gif)$/.test(file.type) ||
   file.type.startsWith('text/') || file.type === 'application/json' || /\.(txt|md|csv|json)$/i.test(file.name)
@@ -417,11 +448,15 @@ const fileSize = (bytes: number) => bytes < 1_000_000 ? `${Math.max(1, Math.roun
 
 /**
  * The assistant, as a spotlight over the page (⌘K / Ctrl K): a conversation
- * with the language model behind `ASSISTANT_URL`, which answers in words and,
- * when asked for an object, with a recipe of primitives. A recipe is validated
- * here before it can reach the scene, and the project saves it, so the object
- * reopens without the backend. Documents (PDF, images, text) go along as
- * reference. The conversation lasts until the page is reloaded or it is reset.
+ * with the language model behind `ASSISTANT_URL`, which is sent the state of
+ * the configurator and answers in words, with the steps that compose the
+ * scene and, when asked for an object, with a recipe of primitives. The steps
+ * are validated and run here with the editor's commands, as one undo entry;
+ * their outcome is shown and goes back to the model with the next message. A
+ * recipe is validated before it can reach the scene, and the project saves
+ * it, so the object reopens without the backend. Documents (PDF, images,
+ * text) go along as reference. The conversation lasts until the page is
+ * reloaded or it is reset.
  */
 function Assistant({ open, onClose, canAdd, onAdd }: {
   open: boolean
@@ -434,6 +469,8 @@ function Assistant({ open, onClose, canAdd, onAdd }: {
   const [files, setFiles] = useState<AssistantFile[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const storeApi = useConfiguratorStoreApi()
+  const project = useConfiguratorStore((state) => state.project)
   const input = useRef<HTMLTextAreaElement>(null)
   const thread = useRef<HTMLDivElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -457,6 +494,16 @@ function Assistant({ open, onClose, canAdd, onAdd }: {
     setNotice(problems.join(' · ') || null)
   }
 
+  type Reply = Extract<AssistantTurn, { role: 'assistant' }>
+  const patchTurn = (at: number, patch: Partial<Reply>) => setTurns((current) => current.map((turn, index) => index === at && turn.role === 'assistant' ? { ...turn, ...patch } : turn))
+
+  /** Run the steps of turn `at` in the scene and record how it went. */
+  const execute = async (at: number, plan: ScenePlan, recipe?: ShapeRecipe) => {
+    patchTurn(at, { run: 'running' })
+    const run = await runScenePlan(storeApi, plan, { products: recipe ? [shapeCatalogItem(recipe)] : [] })
+    patchTurn(at, { run, after: run.changed ? storeApi.getState().project : null, undone: false })
+  }
+
   const send = async (message = text.trim()) => {
     if (busy || (!message && !files.length)) return
     const history: AssistantTurn[] = [...turns, { role: 'user', text: message, files }]
@@ -469,12 +516,16 @@ function Assistant({ open, onClose, canAdd, onAdd }: {
       // A failed turn was never the model's: it is not part of what it said.
       const messages = history.filter((turn) => turn.role === 'user' || !turn.failed).slice(-ASSISTANT_LIMITS.turns).map((turn) => turn.role === 'user'
         ? { role: turn.role, text: turn.text, ...(turn.files.length ? { files: turn.files.map(({ name, type, data }) => ({ name, type, data })) } : {}) }
-        : { role: turn.role, text: turn.text, ...(turn.recipe ? { recipe: turn.recipe } : {}) })
-      const response = await fetch(ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) })
-      const body = await response.json().catch(() => null) as { reply?: unknown; recipe?: unknown; error?: string } | null
+        : { role: turn.role, text: turn.text, ...(turn.recipe ? { recipe: turn.recipe } : {}), ...(turn.actions ? { actions: turn.actions, outcome: planOutcome(turn) } : {}) })
+      const response = await fetch(ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, context: sceneBrief(storeApi.getState()) }) })
+      const body = await response.json().catch(() => null) as { reply?: unknown; recipe?: unknown; actions?: unknown; error?: string } | null
       if (!body) throw new Error('Assistente non disponibile.')
       if (!response.ok || typeof body.reply !== 'string') throw new Error(body.error ?? `Richiesta non riuscita (${response.status}).`)
-      setTurns([...history, { role: 'assistant', text: body.reply, ...(body.recipe ? { recipe: parseShapeRecipe(body.recipe) } : {}) }])
+      const recipe = body.recipe ? parseShapeRecipe(body.recipe) : undefined
+      const actions = body.actions ? parseScenePlan(body.actions) : undefined
+      setTurns([...history, { role: 'assistant', text: body.reply, ...(recipe ? { recipe } : {}), ...(actions ? { actions } : {}) }])
+      // With an operation open in the scene the steps wait for the user.
+      if (actions && !storeApi.getState().attachment && !storeApi.getState().seriesDraft) await execute(history.length, actions, recipe)
     } catch (cause) {
       setTurns([...history, { role: 'assistant', text: (cause as Error).message, failed: true }])
     } finally {
@@ -490,7 +541,7 @@ function Assistant({ open, onClose, canAdd, onAdd }: {
       <form className="app-assistant-input" onSubmit={(event) => { event.preventDefault(); void send() }}>
         <Icon name="search" size={18} />
         <textarea ref={input} rows={1} aria-label="Messaggio per l’assistente" value={text} maxLength={ASSISTANT_LIMITS.text}
-          placeholder={turns.length ? 'Chiedi una modifica o un altro oggetto…' : 'Descrivi un oggetto da creare…'}
+          placeholder={turns.length ? 'Chiedi una modifica o un altro passo…' : 'Descrivi cosa montare o un oggetto da creare…'}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() } }}
           onPaste={(event) => { const pasted = [...event.clipboardData.files]; if (pasted.length) { event.preventDefault(); void attach(pasted) } }} />
@@ -507,6 +558,10 @@ function Assistant({ open, onClose, canAdd, onAdd }: {
           {turns.map((turn, index) => turn.role === 'user'
             ? <div key={index} className="app-assistant-turn user"><p>{turn.text}</p>{turn.files.length > 0 && <small>{turn.files.map((file) => file.name).join(' · ')}</small>}</div>
             : <div key={index} className={`app-assistant-turn${turn.failed ? ' error' : ''}`} role={turn.failed ? 'alert' : undefined}><p>{turn.text}</p>
+              {turn.actions && <AssistantPlan actions={turn.actions} run={turn.run} undone={!!turn.undone} disabled={!canAdd || busy}
+                canUndo={!!turn.after && turn.after === project && !busy} onShow={onClose}
+                onRun={() => { setBusy(true); void execute(index, turn.actions!, turn.recipe).finally(() => setBusy(false)) }}
+                onUndo={() => { storeApi.getState().undo(); patchTurn(index, { undone: true, after: null }) }} />}
               {turn.recipe && <AssistantShape recipe={turn.recipe} disabled={!canAdd} onAdd={(product) => { onAdd(product); onClose() }} />}</div>)}
           {busy && <div className="app-assistant-turn pending" role="status">L’assistente sta lavorando…</div>}
         </div>
@@ -516,6 +571,37 @@ function Assistant({ open, onClose, canAdd, onAdd }: {
         {turns.length > 0 && <button type="button" disabled={busy} onClick={() => { setTurns([]); setFiles([]); setNotice(null); input.current?.focus() }}>Nuova conversazione</button>}
       </footer>
     </section>
+  </div>
+}
+
+/** The steps of an assistant turn: what each did in the scene, what is left to check, and the way back. */
+function AssistantPlan({ actions, run, undone, disabled, canUndo, onRun, onUndo, onShow }: {
+  actions: ScenePlan
+  run: 'running' | ScenePlanResult | undefined
+  undone: boolean
+  disabled: boolean
+  canUndo: boolean
+  onRun: () => void
+  onUndo: () => void
+  onShow: () => void
+}) {
+  const result = run && run !== 'running' ? run : null
+  return <div className="app-assistant-plan">
+    <ol>{actions.map((action, index) => {
+      const step = result?.steps[index]
+      return <li key={index} className={step?.status ?? 'waiting'}>
+        <span aria-hidden="true">{step?.status === 'done' ? <Icon name="check" size={12} /> : step?.status === 'failed' ? <Icon name="close" size={12} /> : index + 1}</span>
+        {step ? step.message : STEP_LABELS[action.op]}
+      </li>
+    })}</ol>
+    {result && result.issues.length > 0 && !undone && <ul className="app-assistant-plan-issues" aria-label="Da verificare">{result.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+    <footer>
+      <small>{run === 'running' ? 'In esecuzione nella scena…' : undone ? 'Annullato.' : !result ? 'Non ancora eseguito.'
+        : result.completed ? (result.issues.length ? 'Eseguito, con errori di validazione da verificare.' : 'Eseguito: configurazione valida.') : 'Interrotto al passo non riuscito.'}</small>
+      {!run && <button type="button" className="primary" disabled={disabled} title={disabled ? 'Concludi l’operazione in corso nella scena' : undefined} onClick={onRun}><Icon name="arrow" size={13} />Esegui nella scena</button>}
+      {result && !undone && result.changed && <button type="button" disabled={!canUndo} title={canUndo ? undefined : 'La scena è cambiata dopo questi passi'} onClick={onUndo}><Icon name="undo" size={13} />Annulla</button>}
+      {result && !undone && result.changed && <button type="button" className="primary" onClick={onShow}><Icon name="eye" size={13} />Mostra</button>}
+    </footer>
   </div>
 }
 
