@@ -52,9 +52,15 @@ export function PrimitiveMenu() {
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (!menu) return
+    const root = formRef.current?.closest<HTMLElement>('.cfg-ui')
     const field = formRef.current?.querySelector<HTMLInputElement>('input[type=number]')
     field?.focus()
     field?.select()
+    // Closing removes the field that had the focus: the scene takes it back, so
+    // its keys (⌘A again, undo) keep working. A focus moved elsewhere stays there.
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body) root?.focus({ preventScroll: true })
+    }
   }, [menu])
   if (!menu) return null
   const error = refusal?.menu === menu ? refusal.text : null
