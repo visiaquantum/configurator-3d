@@ -97,7 +97,7 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
   const markerStage = useConfiguratorStore(useShallow((s) => {
     const a = s.attachment
     if (!a) return null
-    if ((a.stage === 'source' || a.stage === 'hole' || a.stage === 'product') && a.sourceItemId === item.id) return { stage: a.stage, point: a.sourcePointId ?? null, side: a.holeSide ?? null }
+    if ((a.stage === 'source' || a.stage === 'hole' || a.stage === 'product') && a.sourceItemId === item.id) return { stage: a.stage, point: a.sourcePointId ?? null, side: a.holeSide ?? null, family: a.holeFamily ?? null }
     return a.stage === 'point' && a.targetItemId === item.id && a.sourcePointId ? { stage: a.stage, point: a.sourcePointId } : null
   }))
   // Also selected, next to the primary selection (Ctrl/Cmd+click).

@@ -19,7 +19,7 @@ ${themeStyles}
 .cfg-icon-button { width: 32px; height: 32px; min-height: 32px; padding: 6px; background: transparent; border-color: transparent; }
 .cfg-context-menu, .cfg-attachment-panel, .cfg-inspector, .cfg-export-menu { cursor: auto; background: var(--cfg-surface); border: 1px solid var(--cfg-line); box-shadow: 0 8px 24px var(--cfg-shadow), 0 1px 3px var(--cfg-shadow); border-radius: 10px; }
 .cfg-menu-dismiss { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; z-index: 30; cursor: default; }
-.cfg-context-menu { position: absolute; width: 240px; z-index: 31; padding: 14px 8px 8px; }
+.cfg-context-menu { position: absolute; width: 240px; z-index: 31; padding: 14px 8px 8px; max-height: calc(100% - 24px); overflow-y: auto; }
 .cfg-context-menu > strong, .cfg-context-menu > .cfg-eyebrow { display: block; padding: 0 8px 8px; }
 .cfg-context-menu > strong { font-size: 14px; margin-bottom: 6px; }
 .cfg-context-menu small { display: block; padding: 8px; color: var(--cfg-text-muted); }
@@ -44,6 +44,12 @@ ${themeStyles}
 .cfg-hole-side { display: flex; gap: 8px; margin: -8px 0 16px; }
 .cfg-hole-side button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cfg-hole-side small { font-size: 10px; color: var(--cfg-text-muted); }
+.cfg-hole-side.cfg-hole-family { margin-top: -8px; }
+.cfg-menu-action[aria-expanded=true] { color: var(--cfg-accent); background: var(--cfg-accent-soft); }
+.cfg-submenu { padding: 2px 0 4px 28px; }
+.cfg-submenu .cfg-menu-action { padding: 8px 10px; }
+.cfg-submenu .cfg-menu-action svg { margin-left: auto; }
+.cfg-hole-choice small { display: block; margin-bottom: 6px; color: var(--cfg-text-muted); font-size: 11px; }
 .cfg-accent { color: var(--cfg-accent); background: var(--cfg-accent-soft); }
 .cfg-attachment-panel { position: absolute; left: 16px; top: 132px; width: 310px; max-width: calc(100% - 32px); max-height: calc(100% - 148px); overflow: auto; z-index: 20; padding: 18px; }
 .cfg-operation-embedded .cfg-attachment-panel { position: static; width: auto; max-width: none; max-height: none; overflow: visible; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }

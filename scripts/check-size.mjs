@@ -41,7 +41,11 @@ import { gzipSync } from 'node:zlib'
 // 106 → 108 kB: boxes and spheres made from the scene's right-click menu
 // (size in cm and colour, placed on the floor or the wheel arch where the
 // menu was opened, saved as shape recipes), 2.6 kB with the menu and styles.
-const BUDGET_KB = 108
+// 108 → 109 kB: each face of a side panel narrowed to one family of holes
+// (inner front/back/lateral, outer front/lateral) from the right-click
+// submenu, the Inspector and the hole stage's switch, with the context menu
+// kept inside the scene as it grows (1.2 kB).
+const BUDGET_KB = 109
 const bundle = new URL('../dist/configurator-3d.js', import.meta.url)
 const size = gzipSync(await readFile(bundle)).length / 1024
 console.log(`dist/configurator-3d.js: ${size.toFixed(1)} kB gzip (budget ${BUDGET_KB} kB)`)

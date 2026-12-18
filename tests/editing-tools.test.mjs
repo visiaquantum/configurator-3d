@@ -15,6 +15,9 @@ import {
   copySelection,
   createSeries,
   duplicateSelection,
+  canAddOnPoints,
+  HOLE_FAMILIES,
+  holeFamilyOf,
   holeSideOf,
   hostHoleSides,
   hostPointStates,
@@ -325,6 +328,60 @@ test('adding on a side panel starts from the inner or the outer holes', () => {
   chooseHostPoint(e.store, 'front-14')
   assert.equal(setHoleSide(e.store, 'outer'), false)
   assert.equal(e.state().attachment.holeSide, 'inner')
+})
+
+test('a face of a side panel is narrowed to its front, back or lateral holes', () => {
+  const e = setup()
+  e.hang('kdw40236', 'front-5')
+  assert.deepEqual(HOLE_FAMILIES, { inner: ['front', 'back', 'lateral'], outer: ['front', 'lateral'] })
+  assert.equal(holeFamilyOf({ id: 'a', kind: 'frontale_seat_int', position: [0, 0, 0] }), 'front')
+  assert.equal(holeFamilyOf({ id: 'b', kind: 'posteriore_est', position: [0, 0, 0] }), 'back')
+  assert.equal(holeFamilyOf({ id: 'c', kind: 'laterale', position: [0, 0, 0] }), null)
+  const all = hostPointStates(e.state(), e.side)
+  const familyOf = (entries) => new Set(entries.map((entry) => `${holeSideOf(entry.point)}:${holeFamilyOf(entry.point)}`))
+  // Each choice keeps the holes of that face and family only: not the head of the panel.
+  for (const [side, families] of Object.entries(HOLE_FAMILIES)) {
+    for (const family of families) {
+      const entries = hostPointStates(e.state(), e.side, side, family)
+      if (entries.length) assert.deepEqual(familyOf(entries), new Set([`${side}:${family}`]))
+      assert.equal(entries.length, all.filter((entry) => holeSideOf(entry.point) === side && holeFamilyOf(entry.point) === family).length)
+    }
+  }
+  const front = hostPointStates(e.state(), e.side, 'inner', 'front')
+  const back = hostPointStates(e.state(), e.side, 'inner', 'back')
+  assert.ok(front.length > 0 && back.length > 0)
+  assert.ok(front.find((entry) => entry.point.id === 'front-14').products.includes('kdw40236'))
+  // The menu starts on the choice; the scene draws its holes only.
+  assert.equal(canAddOnPoints(e.state(), e.side, 'inner', 'front'), true)
+  assert.equal(beginAddOnPoint(e.store, e.side, 'inner', 'front'), true)
+  assert.equal(e.state().attachment.holeSide, 'inner')
+  assert.equal(e.state().attachment.holeFamily, 'front')
+  assert.equal(attachmentMarkers(e.state(), e.side).length, front.length)
+  // A hole of another family is not offered.
+  assert.equal(setHoleSide(e.store, 'inner', 'back'), true)
+  assert.equal(attachmentMarkers(e.state(), e.side).length, back.length)
+  assert.equal(chooseHostPoint(e.store, 'front-14'), false)
+  // The other face keeps the family when it has it, else its first family with a free hole.
+  setHoleSide(e.store, 'outer')
+  assert.equal(e.state().attachment.holeSide, 'outer')
+  const outerFirst = HOLE_FAMILIES.outer.find((family) => canAddOnPoints(e.state(), e.side, 'outer', family))
+  assert.equal(e.state().attachment.holeFamily, outerFirst)
+  setHoleSide(e.store, 'inner', 'lateral')
+  setHoleSide(e.store, 'outer')
+  assert.equal(e.state().attachment.holeFamily, 'lateral')
+  // `null` offers the whole face again.
+  setHoleSide(e.store, 'outer', null)
+  assert.equal(e.state().attachment.holeFamily, undefined)
+  setHoleSide(e.store, 'inner', 'front')
+  // Back from the product keeps the choice.
+  assert.equal(chooseHostPoint(e.store, 'front-14'), true)
+  backAttachment(e.store)
+  assert.equal(e.state().attachment.stage, 'hole')
+  assert.equal(e.state().attachment.holeFamily, 'front')
+  // A family without a free hole that takes a product cannot be started.
+  const empty = Object.entries(HOLE_FAMILIES).flatMap(([side, families]) => families.map((family) => [side, family]))
+    .find(([side, family]) => !canAddOnPoints(e.state(), e.side, side, family))
+  if (empty) assert.equal(beginAddOnPoint(e.store, e.side, ...empty), false)
 })
 
 test('adding on a hole reports products that would collide there', () => {

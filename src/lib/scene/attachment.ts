@@ -10,7 +10,7 @@ import { containmentStep, itemHeight, previewAssemblyPlacement } from './assembl
 import { ANCHOR_AXES, anchorConstraintOf, anchorOffset, anchorOffsetRule, anchorPointIds, anchoredBasePosition, assemblyCanMove, ruleAnchorOffset, withAnchorConstraint } from './itemMovement'
 import { selectEffectiveAnchors, selectTravellingMembers } from '../state/selectors'
 import { own } from '../util/record'
-import type { HoleSide } from './addOnPoint'
+import type { HoleFamily, HoleSide } from './addOnPoint'
 
 export interface AttachmentInteraction {
   /**
@@ -42,6 +42,12 @@ export interface AttachmentInteraction {
    * every point is.
    */
   holeSide?: HoleSide
+  /**
+   * Stages `hole` and `product`, with `holeSide`: the family of the face's
+   * holes offered (front, back, lateral); the points on neither face are left
+   * out too. Unset, every hole of the face is.
+   */
+  holeFamily?: HoleFamily
   /** Stage `product`: the catalogue product chosen, and the one pointed at in the list. */
   productId?: string
   hoveredProductId?: string

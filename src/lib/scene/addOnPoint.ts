@@ -61,28 +61,55 @@ export function holeSideOf(point: ItemSnapPoint): HoleSide | null {
   return point.kind.endsWith('_int') ? 'inner' : point.kind.endsWith('_est') ? 'outer' : null
 }
 
-/** Whether a point is offered for `side`: the holes of that face, and the points on neither face. Every point without `side`. */
-export const onHoleSide = (point: ItemSnapPoint, side: HoleSide | undefined) => !side || (holeSideOf(point) ?? side) === side
+/**
+ * The flange of a side panel a hole is on, from the family of its kind
+ * (`frontale_int`, `frontale_seat_int` → `front`): the front flange, the back
+ * flange, or the lateral web between them.
+ */
+export type HoleFamily = 'front' | 'back' | 'lateral'
+
+const FAMILY_OF_KIND: Record<string, HoleFamily> = { frontale: 'front', posteriore: 'back', laterale: 'lateral' }
+
+/** The families offered on each face, in menu order: the outer face has no back holes to add on. */
+export const HOLE_FAMILIES: Readonly<Record<HoleSide, readonly HoleFamily[]>> = {
+  inner: ['front', 'back', 'lateral'],
+  outer: ['front', 'lateral'],
+}
+
+/** The family of a hole, from the first word of its kind; null for points on neither face or of another family. */
+export function holeFamilyOf(point: ItemSnapPoint): HoleFamily | null {
+  if (!holeSideOf(point)) return null
+  return FAMILY_OF_KIND[point.kind.split('_')[0]] ?? null
+}
+
+/**
+ * Whether a point is offered for `side`: the holes of that face, and the
+ * points on neither face. With `family` too, only the holes of that face and
+ * family. Every point without `side`.
+ */
+export const onHoleSide = (point: ItemSnapPoint, side: HoleSide | undefined, family?: HoleFamily) => !side ||
+  (family ? holeSideOf(point) === side && holeFamilyOf(point) === family : (holeSideOf(point) ?? side) === side)
 
 /**
  * Points of `hostId` that take some product, free or not; the scene dims the
- * ones that are not free. With `side`, the holes of the other face are left out.
+ * ones that are not free. With `side`, the holes of the other face are left
+ * out; with `family` too, every point but the holes of that face and family.
  */
-export function hostPointStates(state: AssemblyView, hostId: string, side?: HoleSide): HostPointState[] {
+export function hostPointStates(state: AssemblyView, hostId: string, side?: HoleSide, family?: HoleFamily): HostPointState[] {
   const host = state.project?.items.find((item) => item.id === hostId)
   if (!host) return []
   return attachmentPointStates(state, hostId)
-    .filter((entry) => onHoleSide(entry.point, side))
+    .filter((entry) => onHoleSide(entry.point, side, family))
     .map((entry) => ({ ...entry, products: productsForPoint(state, host, entry.point) }))
     .filter((entry) => entry.products.length > 0)
 }
 
-/** True when some free point of the item (of `side`, when given) takes a catalogue product. */
-export function canAddOnPoints(state: AssemblyView, hostId: string, side?: HoleSide): boolean {
+/** True when some free point of the item (of `side` and `family`, when given) takes a catalogue product. */
+export function canAddOnPoints(state: AssemblyView, hostId: string, side?: HoleSide, family?: HoleFamily): boolean {
   const host = state.project?.items.find((item) => item.id === hostId)
   if (!host || state.readOnly || state.walkMode) return false
   // Stops at the first free point that takes something: a side panel has hundreds.
-  return attachmentPointStates(state, hostId).some((entry) => entry.status === 'free' && onHoleSide(entry.point, side) &&
+  return attachmentPointStates(state, hostId).some((entry) => entry.status === 'free' && onHoleSide(entry.point, side, family) &&
     productsForPoint(state, host, entry.point).length > 0)
 }
 
@@ -187,26 +214,42 @@ export function productsToLoad(state: AssemblyView): string[] {
 
 /**
  * Start adding a part on a point of `hostId`; with `side`, on the holes of
- * that face only (and the points on neither face).
+ * that face only (and the points on neither face); with `family` too, on the
+ * holes of that face and family only (inner front holes, outer lateral ones…).
  */
-export function beginAddOnPoint(store: ConfiguratorStore, hostId: string, side?: HoleSide): boolean {
+export function beginAddOnPoint(store: ConfiguratorStore, hostId: string, side?: HoleSide, family?: HoleFamily): boolean {
   const state = store.getState()
-  if (!state.itemRegistry.has(hostId) || !canAddOnPoints(state, hostId, side)) return false
+  const holeFamily = side ? family : undefined
+  if (!state.itemRegistry.has(hostId) || !canAddOnPoints(state, hostId, side, holeFamily)) return false
   const previous = state.attachment
   state.setAttachment(null)
   const previousXray = previous ? previous.previousXray : store.getState().xrayEnabled
   store.setState({ selectedId: hostId, selectedIds: [hostId], interactionNotice: null, xrayEnabled: true, attachment: {
-    stage: 'hole', sourceItemId: hostId, newItemId: nanoid(8), previousXray, ...(side ? { holeSide: side } : {}),
+    stage: 'hole', sourceItemId: hostId, newItemId: nanoid(8), previousXray,
+    ...(side ? { holeSide: side } : {}), ...(holeFamily ? { holeFamily } : {}),
   } })
   return true
 }
 
-/** Switch the face whose holes are offered, while the point is being chosen. */
-export function setHoleSide(store: ConfiguratorStore, side: HoleSide): boolean {
+/**
+ * Switch the face (and the family) whose holes are offered, while the point
+ * is being chosen. Without `family`, a family in use is kept when the new face
+ * has it, else the first family of the new face with a free hole taking a
+ * product stands in (the first family, if none has); without a family in use,
+ * every hole of the new face is offered. `null` clears the family.
+ */
+export function setHoleSide(store: ConfiguratorStore, side: HoleSide, family?: HoleFamily | null): boolean {
   const state = store.getState()
   const interaction = state.attachment
   if (interaction?.stage !== 'hole') return false
-  if (interaction.holeSide !== side) state.setAttachment({ ...interaction, holeSide: side, hoveredPointId: undefined, error: undefined })
+  const current = interaction.holeFamily
+  const families = HOLE_FAMILIES[side]
+  const kept = !current ? undefined : families.includes(current) ? current
+    : families.find((candidate) => canAddOnPoints(state, interaction.sourceItemId, side, candidate)) ?? families[0]
+  const holeFamily = family === undefined ? kept : family ?? undefined
+  if (interaction.holeSide !== side || interaction.holeFamily !== holeFamily) {
+    state.setAttachment({ ...interaction, holeSide: side, holeFamily, hoveredPointId: undefined, error: undefined })
+  }
   return true
 }
 
@@ -215,7 +258,7 @@ export function chooseHostPoint(store: ConfiguratorStore, pointId: string): bool
   const state = store.getState()
   const interaction = state.attachment
   if (interaction?.stage !== 'hole') return false
-  const entry = hostPointStates(state, interaction.sourceItemId, interaction.holeSide).find((candidate) => candidate.point.id === pointId)
+  const entry = hostPointStates(state, interaction.sourceItemId, interaction.holeSide, interaction.holeFamily).find((candidate) => candidate.point.id === pointId)
   if (!entry || entry.status !== 'free') {
     state.setAttachment({ ...interaction, hoveredPointId: pointId, error: entry?.message ?? 'Punto non disponibile' })
     return false
@@ -261,7 +304,7 @@ export interface AttachmentMarker {
  * The points the scene draws on `itemId` for the current attachment stage:
  * every interface of the part being placed, every destination of the chosen
  * family (dimmed when occupied, of another bay, or where the part's footprint
- * would collide), the host points that take some product (of the chosen face),
+ * would collide), the host points that take some product (of the chosen face and family),
  * or the host point chosen for the new part.
  */
 export function attachmentMarkers(state: AssemblyView, itemId: string): AttachmentMarker[] {
@@ -273,7 +316,7 @@ export function attachmentMarkers(state: AssemblyView, itemId: string): Attachme
     return attachmentDestinationStates(state, itemId, { itemId: interaction.sourceItemId, pointId: interaction.sourcePointId })
       .filter((entry) => entry.status !== 'incompatible').map(mark)
   }
-  if (interaction.stage === 'hole' && interaction.sourceItemId === itemId) return hostPointStates(state, itemId, interaction.holeSide).map(mark)
+  if (interaction.stage === 'hole' && interaction.sourceItemId === itemId) return hostPointStates(state, itemId, interaction.holeSide, interaction.holeFamily).map(mark)
   if (interaction.stage === 'product' && interaction.sourceItemId === itemId) {
     const host = state.project?.items.find((item) => item.id === itemId)
     const point = host && snapsForItem(host, state.itemSnaps, state.itemRules).find((entry) => entry.id === interaction.sourcePointId)

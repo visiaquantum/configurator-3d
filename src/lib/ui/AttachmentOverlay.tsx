@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
 import { selectAssemblyView, selectCanMove, selectEffectiveAnchors } from '../state/selectors'
 import type { AssemblyView } from '../state/selectors'
 import { attachToItemsInstead, attachmentDestinationStates, attachmentPointStates, attachmentPoints, attachmentTargetIds, attachmentTargetStates, backAttachment, chooseAttachmentAnchor, chooseAttachmentTarget, computeAnchorPlacement, computeAttachmentPreview, selectAttachmentPoint, confirmAttachment, setAttachmentAnchorDistance } from '../scene/attachment'
-import { HOLE_SIDES, canAddOnPoints, chooseAddProduct, chooseHostPoint, confirmAddOnPoint, holeSideOf, hostPointStates, onHoleSide, productFitsOnPoint, setHoleSide } from '../scene/addOnPoint'
+import { HOLE_FAMILIES, HOLE_SIDES, canAddOnPoints, chooseAddProduct, chooseHostPoint, confirmAddOnPoint, holeSideOf, hostPointStates, onHoleSide, productFitsOnPoint, setHoleSide } from '../scene/addOnPoint'
 import type { AttachmentPointState } from '../scene/attachment'
 import { anchorOffsetRule } from '../scene/itemMovement'
 import { snapPointLabel, snapsForItem } from '../scene/mating'
@@ -15,7 +15,7 @@ import { Icon } from './Icon'
 import { DistanceField } from './DistanceField'
 import { anchorAxisFields, formatCm } from './anchorDistance'
 import { own } from '../util/record'
-import { HOLE_SIDE_TEXT } from './holeSides'
+import { HOLE_FAMILY_TEXT, HOLE_SIDE_TEXT, holeChoiceText, holesText } from './holeSides'
 import { AddOnHoleActions } from './AddOnHoleActions'
 import { ListSearch } from './ListSearch'
 import { searchMatcher } from '../util/search'
@@ -54,6 +54,21 @@ export function AttachmentOverlay({ panel = true }: { panel?: boolean }) {
   useEffect(() => {
     if (interaction?.stage === 'menu') menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
   }, [interaction?.stage])
+  // The menu grows when a face opens its holes: keep it inside the scene, above the click if needed.
+  const menuTop = interaction?.stage === 'menu' ? interaction.menuPosition?.[1] ?? 80 : null
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (menuTop === null || !menu) return
+    const fit = () => {
+      const room = (menu.offsetParent as HTMLElement | null)?.clientHeight
+      menu.style.top = `${room ? Math.max(12, Math.min(menuTop, room - menu.offsetHeight - 12)) : menuTop}px`
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(menu)
+    return () => observer.disconnect()
+  }, [menuTop])
   useEffect(() => {
     if (!interactionNotice) return
     const timer = window.setTimeout(() => store.setState({ interactionNotice: null }), 4500)
@@ -66,7 +81,7 @@ export function AttachmentOverlay({ panel = true }: { panel?: boolean }) {
   const sourceLabel = own(view.catalog, source.catalogId)?.label ?? source.catalogId
   return <>
     <button className="cfg-menu-dismiss" aria-label="Chiudi menu componente" onClick={() => setAttachment(null)} onContextMenu={(event) => { event.preventDefault(); setAttachment(null) }} />
-    <div ref={menuRef} className="cfg-context-menu" role="dialog" aria-label={`Azioni ${sourceLabel}`} style={{ left: interaction.menuPosition?.[0] ?? 16, top: interaction.menuPosition?.[1] ?? 80 }}>
+    <div ref={menuRef} className="cfg-context-menu" role="dialog" aria-label={`Azioni ${sourceLabel}`} style={{ left: interaction.menuPosition?.[0] ?? 16 }}>
       <span className="cfg-eyebrow">COMPONENTE</span><strong>{sourceLabel}</strong>
       <button className="cfg-menu-action cfg-accent" disabled={!selectCanMove(view, source.id) || attachmentPoints(view, source.id).length === 0} title={selectCanMove(view, source.id) ? undefined : 'Componente bloccato: non si sposta'} onClick={() => backAttachment(store)}><Icon name="link" />Aggancia nella scena<Icon name="arrow" size={15} /></button>
       {canAddOnPoints(view, source.id) && <AddOnHoleActions menu view={view} hostId={source.id} />}
@@ -218,11 +233,15 @@ function AddOnPointStage({ view, hostLabel }: { view: AssemblyView; hostLabel: s
   const host = view.project!.items.find((item) => item.id === interaction.sourceItemId)!
   const choosingPoint = interaction.stage === 'hole'
   const side = interaction.holeSide
-  // Every point once; the face chosen filters them, the switch counts both.
+  const family = side ? interaction.holeFamily : undefined
+  // Every point once; the face and family chosen filter them, the switches count each.
   const allPoints = choosingPoint ? hostPointStates(view, host.id) : []
-  const points = allPoints.filter((entry) => onHoleSide(entry.point, side))
+  const points = allPoints.filter((entry) => onHoleSide(entry.point, side, family))
   const sides = HOLE_SIDES.map((face) => ({ face, entries: allPoints.filter((entry) => holeSideOf(entry.point) === face) }))
     .filter(({ entries }) => entries.length > 0)
+  const families = side && sides.length > 1
+    ? HOLE_FAMILIES[side].map((kind) => ({ kind, entries: allPoints.filter((entry) => onHoleSide(entry.point, side, kind)) }))
+    : []
   const free = points.filter((entry) => entry.status === 'free').length
   const chosenPoint = snapsForItem(host, view.itemSnaps, view.itemRules).find((point) => point.id === interaction.sourcePointId)
   const fits = !choosingPoint && interaction.sourcePointId && interaction.newItemId
@@ -238,10 +257,11 @@ function AddOnPointStage({ view, hostLabel }: { view: AssemblyView; hostLabel: s
       .filter((option) => option.fits.includes(labelOf(interaction.productId!)))
     : []
   const index = choosingPoint ? 0 : 1
-  const { query, matches, setQuery } = useListSearch(`${interaction.stage}:${side ?? ''}`)
+  const { query, matches, setQuery } = useListSearch(`${interaction.stage}:${side ?? ''}:${family ?? ''}`)
   const shownPoints = points.map((entry, number) => ({ entry, number })).filter(({ entry }) => matches(pointText(entry)))
   const shownFits = fits.filter((entry) => matches(`${labelOf(entry.catalogId)} ${entry.catalogId} ${entry.message ?? ''}`))
-  const addSteps = [side ? `Foro ${HOLE_SIDE_TEXT[side].adjective}` : 'Punto di aggancio', 'Componente']
+  const choice = holeChoiceText(side, family)
+  const addSteps = [choice ? `Foro ${choice}` : 'Punto di aggancio', 'Componente']
   return <div className="cfg-attachment-panel" aria-label="Aggiungi componente">
     <div className="cfg-attachment-heading"><span className="cfg-mode-badge"><Icon name="plus" size={15} />AGGIUNGI</span><button className="cfg-icon-button" aria-label="Annulla aggiunta" title="Annulla (Esc)" onClick={() => setAttachment(null)}><Icon name="close" /></button></div>
     <ol className="cfg-steps">{addSteps.map((step, number) => <li key={step} className={number === index ? 'active' : number < index ? 'done' : ''}><span>{number < index ? <Icon name="check" size={12} /> : number + 1}</span>{step}</li>)}</ol>
@@ -249,7 +269,12 @@ function AddOnPointStage({ view, hostLabel }: { view: AssemblyView; hostLabel: s
       {sides.map(({ face, entries }) => <button key={face} className="cfg-button" aria-pressed={side === face} onClick={() => setHoleSide(store, face)}>
         {HOLE_SIDE_TEXT[face].holes}<small>{entries.filter((entry) => entry.status === 'free').length} liberi</small></button>)}
     </div>}
-    <h3>{choosingPoint ? `Scegli il foro ${side ? `${HOLE_SIDE_TEXT[side].adjective} ` : ''}di ${hostLabel}` : 'Scegli il componente da agganciare'}</h3>
+    {choosingPoint && families.length > 0 && <div className="cfg-hole-side cfg-hole-family" role="group" aria-label={`Famiglia dei ${HOLE_SIDE_TEXT[side!].holes.toLowerCase()}`}>
+      {families.map(({ kind, entries }) => <button key={kind} className="cfg-button" aria-pressed={family === kind} disabled={entries.length === 0}
+        title={`Mostra solo i ${holesText(side!, kind).toLowerCase()}`} onClick={() => setHoleSide(store, side!, kind)}>
+        {HOLE_FAMILY_TEXT[kind].label}<small>{entries.filter((entry) => entry.status === 'free').length} liberi</small></button>)}
+    </div>}
+    <h3>{choosingPoint ? `Scegli il foro ${choice ? `${choice} ` : ''}di ${hostLabel}` : 'Scegli il componente da agganciare'}</h3>
     <p>{choosingPoint ? 'Clicca o tocca un punto azzurro, oppure sceglilo dall’elenco. I punti grigi sono occupati.' : 'Sono elencati i componenti che le regole ammettono su questo punto, con l’esito della verifica d’ingombro.'}</p>
     <div className="cfg-snap-feedback" role="status" aria-live="polite">
       {interaction.error ? <span className="cfg-error-text">{interaction.error}</span>
