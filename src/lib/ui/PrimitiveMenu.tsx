@@ -40,7 +40,7 @@ const KINDS: Array<{ kind: PrimitiveKind; label: string; icon: 'cube' | 'sphere'
 ]
 
 /**
- * The right-click menu on the scene off the products: a box or a sphere of
+ * The menu of a new object (⌘A / Ctrl+A over the scene): a box or a sphere of
  * the size typed in, placed on the floor where the menu was opened.
  */
 export function PrimitiveMenu() {

@@ -17,7 +17,6 @@ import { SelectedOrbitTarget } from './SelectedOrbitTarget'
 import { NeighborGapIndicator } from './NeighborGapIndicator'
 import { WalkControls } from './WalkControls'
 import { PerformanceTelemetry } from './PerformanceTelemetry'
-import { openPrimitiveMenu } from './primitiveShape'
 import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
 import { selectEffectiveAnchors } from '../state/selectors'
 import { own } from '../util/record'
@@ -71,11 +70,6 @@ export function Scene({ project, environmentUrl, theme = 'light' }: Props) {
       data-cfg-canvas={canvasKey}
       camera={{ position: [5, 2.5, 5], fov: 45, near: 0.05, far: 150 }}
       onPointerMissed={(event) => {
-        // A right-click off the products offers a new box or sphere there.
-        if (event.type === 'contextmenu') {
-          if (openPrimitiveMenu(storeApi, event.clientX, event.clientY)) event.preventDefault()
-          return
-        }
         const state = storeApi.getState()
         // A Ctrl/Cmd+click in the void keeps the selection being built.
         if (!state.attachment && !state.seriesDraft && !event.ctrlKey && !event.metaKey) select(null)

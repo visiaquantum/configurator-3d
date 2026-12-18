@@ -9,7 +9,7 @@ import { reliefHeightAt } from './bodyRelief'
 import { addItemToScene, nextItemPosition } from './commands'
 
 /**
- * Classic objects made on the spot (right-click on the scene): a box or a
+ * Classic objects made on the spot (⌘A / Ctrl+A over the scene): a box or a
  * sphere of the size typed in. Each is an ordinary shape recipe, so it is
  * saved, quoted and reopened like the objects the assistant generates.
  */
@@ -147,24 +147,39 @@ export function floorPointAt(state: ConfiguratorState, clientX: number, clientY:
   return found ? [found.x, found.y, found.z] : fallback
 }
 
+/** The keys that open the menu, as this platform writes them. */
+export const PRIMITIVE_MENU_KEYS = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘A' : 'Ctrl+A'
+
+/**
+ * Keep where the pointer is over the scene (client pixels), or null when it is
+ * over anything else: the canvas `element` decides. No notification.
+ */
+export function trackScenePointer(store: ConfiguratorStore, target: EventTarget | null, client: [number, number] | null): void {
+  const pointer = store.getState().scenePointer
+  pointer.client = client && target && target === store.getState().captureRefs?.gl.domElement ? client : null
+}
+
 /** Room the menu takes over the scene, pixels: it opens where it fits whole. */
 const MENU_SIZE = [272, 380] as const
 
 /**
- * Open the right-click menu of a new object over the scene, at a screen
- * position (client pixels). Refused, returning false, while the project is
- * read-only, in walk mode or during another operation.
+ * Open the menu of a new object (⌘A / Ctrl+A) at a screen position, client
+ * pixels: by default where the pointer is over the scene, the object going on
+ * the floor under it; with the pointer off the scene, in the middle of the
+ * view, the object going to the centre of the cargo area. Refused, returning
+ * false, while the project is read-only, in walk mode or during another
+ * operation.
  */
-export function openPrimitiveMenu(store: ConfiguratorStore, clientX: number, clientY: number): boolean {
+export function openPrimitiveMenu(store: ConfiguratorStore, client: [number, number] | null = store.getState().scenePointer.client): boolean {
   const state = store.getState()
   if (!state.project || state.readOnly || state.walkMode || state.attachment || state.seriesDraft) return false
   const rect = state.captureRefs?.gl.domElement.getBoundingClientRect()
   const fit = (value: number, size: number, room: number | undefined) => Math.max(12, room === undefined ? value : Math.min(value, room - size - 12))
-  const screen: [number, number] = [
-    fit(rect ? clientX - rect.left : clientX, MENU_SIZE[0], rect?.width),
-    fit(rect ? clientY - rect.top : clientY, MENU_SIZE[1], rect?.height),
-  ]
-  state.setPrimitiveMenu({ screen, point: floorPointAt(state, clientX, clientY) })
+  const at: [number, number] = client
+    ? (rect ? [client[0] - rect.left, client[1] - rect.top] : client)
+    : (rect ? [(rect.width - MENU_SIZE[0]) / 2, (rect.height - MENU_SIZE[1]) / 2] : [12, 12])
+  const screen: [number, number] = [fit(at[0], MENU_SIZE[0], rect?.width), fit(at[1], MENU_SIZE[1], rect?.height)]
+  state.setPrimitiveMenu({ screen, point: client ? floorPointAt(state, client[0], client[1]) : nextItemPosition(state) })
   return true
 }
 

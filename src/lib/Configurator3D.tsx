@@ -5,6 +5,7 @@ import { Inspector } from './ui/Inspector'
 import { AttachmentOverlay } from './ui/AttachmentOverlay'
 import { OperationPanel } from './ui/OperationPanel'
 import { PrimitiveMenu } from './ui/PrimitiveMenu'
+import { PRIMITIVE_MENU_KEYS, trackScenePointer } from './scene/primitiveShape'
 import { Toolbar } from './ui/Toolbar'
 import { ValidationPanel } from './ui/ValidationPanel'
 import { CatalogStatusBadge, ClearanceOverlay, Hints, ViewControls, WalkHint } from './ui/ViewControls'
@@ -233,6 +234,9 @@ function ConfiguratorContent({
     <div
       ref={containerRef}
       tabIndex={0}
+      // ⌘A opens the menu of a new box or sphere where the pointer is over the scene.
+      onPointerMove={(event) => trackScenePointer(storeApi, event.target, [event.clientX, event.clientY])}
+      onPointerLeave={() => trackScenePointer(storeApi, null, null)}
       onPointerDownCapture={(event) => {
         const element = event.target as HTMLElement
         if (!element.closest('input,textarea,select,button,[contenteditable]')) containerRef.current?.focus({ preventScroll: true })
@@ -264,7 +268,7 @@ function ConfiguratorContent({
         <CatalogStatusBadge text={`Manifest: ${manifestError}`} tone="error" />
       )}
       {showToolbar && <Toolbar readOnly={readOnly} onSave={onSave} />}
-      {!attachment && !primitiveMenuOpen && !project.items.length && <div className="cfg-empty-hint">Aggiungi un componente dal catalogo, o un cubo o una sfera con il tasto destro</div>}
+      {!attachment && !primitiveMenuOpen && !project.items.length && <div className="cfg-empty-hint">Aggiungi un componente dal catalogo, o un cubo o una sfera con {PRIMITIVE_MENU_KEYS} sulla scena</div>}
     </div>
   )
 }

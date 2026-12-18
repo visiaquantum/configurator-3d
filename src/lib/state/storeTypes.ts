@@ -29,7 +29,16 @@ export interface CaptureRefs {
 
 export type GizmoMode = 'translate' | 'rotate'
 
-/** The right-click menu of a new box or sphere: where it shows over the scene and the floor point it was opened on. */
+/**
+ * Where the pointer is over the scene, client pixels, or null when it is off
+ * the canvas (outside it or over a panel). A holder mutated in place on every
+ * move, so it never notifies subscribers.
+ */
+export interface ScenePointer {
+  client: [number, number] | null
+}
+
+/** The menu of a new box or sphere (⌘A / Ctrl+A): where it shows over the scene and the floor point it was opened on. */
 export interface PrimitiveMenu {
   /** Pixels from the scene's top-left corner. */
   screen: [number, number]
@@ -106,6 +115,8 @@ export interface SceneResources {
   preloadProducts: string[]
   /** Live item groups of this configurator, for snap and overlap math. */
   itemRegistry: ItemRegistry
+  /** The pointer over the scene, kept by `Configurator3D`: a new box or sphere opens there. */
+  scenePointer: ScenePointer
   /** Refs into the live renderer (set by SceneCaptureBridge inside Canvas). */
   captureRefs: CaptureRefs | null
   telemetryListener: ((event: ConfiguratorTelemetryEvent) => void) | null
@@ -125,7 +136,7 @@ export interface InteractionState {
   /** The series being prepared from the selection, previewed in the scene. */
   seriesDraft: SeriesDraft | null
   attachment: AttachmentInteraction | null
-  /** The right-click menu that makes a box or a sphere, when open. */
+  /** The menu that makes a box or a sphere (⌘A / Ctrl+A), when open. */
   primitiveMenu: PrimitiveMenu | null
   interactionNotice: string | null
   /** Current gizmo mode for the selected item (TransformControls). */

@@ -77,8 +77,8 @@ export type { CatalogIssue } from './io/catalog'
 export { ShapeRecipeSchema, ShapeRecipeError, parseShapeRecipe, SHAPE_ID_PREFIX, SHAPE_LIMITS } from './io/shape'
 export type { ShapeRecipe, ShapePart } from './io/shape'
 export { shapeCatalogItem, shapeToGLB } from './io/shapeAsset'
-/** Classic objects made on the spot (the scene's right-click menu): a box or a sphere of the size typed in, as a shape recipe. */
-export { primitiveRecipe, primitiveLabel, primitiveSpecError, isPrimitiveShapeId, PRIMITIVE_ID_PREFIX, PRIMITIVE_LIMITS } from './scene/primitiveShape'
+/** Classic objects made on the spot (⌘A / Ctrl+A over the scene): a box or a sphere of the size typed in, as a shape recipe. */
+export { primitiveRecipe, primitiveLabel, primitiveSpecError, isPrimitiveShapeId, PRIMITIVE_ID_PREFIX, PRIMITIVE_LIMITS, PRIMITIVE_MENU_KEYS } from './scene/primitiveShape'
 export type { PrimitiveKind, PrimitiveSpec } from './scene/primitiveShape'
 export {
   assemblyGroup,

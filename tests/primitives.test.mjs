@@ -1,12 +1,14 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { PerspectiveCamera } from 'three'
 import { createConfiguratorStore, parseShapeRecipe } from '../src/lib/index.ts'
 import {
-  PRIMITIVE_COLOR, createPrimitive, isPrimitiveShapeId, openPrimitiveMenu, primitiveLabel, primitivePlacement, primitiveRecipe, primitiveSpecError,
+  PRIMITIVE_COLOR, createPrimitive, isPrimitiveShapeId, openPrimitiveMenu, primitiveLabel, primitivePlacement, primitiveRecipe, primitiveSpecError, trackScenePointer,
 } from '../src/lib/scene/primitiveShape.ts'
 import { shortcutFor } from '../src/lib/state/shortcuts.ts'
+import { selectSelectionIds } from '../src/lib/state/selectors.ts'
 
-// Boxes and spheres made with the scene's right-click menu: their recipe, where
+// Boxes and spheres made with ⌘A / Ctrl+A over the scene: their recipe, where
 // they land, and the menu's place among the other interactions.
 
 const interior = { min: [-1, 0.2, -2], max: [1, 1.8, 2] }
@@ -76,9 +78,9 @@ test('an object lands where it was asked for, inside the cargo area, on the floo
   assert.deepEqual(primitivePlacement(store.getState(), sphere(0.2), [-0.5, 0, 0]), [-0.5, 0.2, 0])
 })
 
-test('the menu opens off the products and closes with the other operations; creating places, selects and saves the object', () => {
+test('the menu opens and closes with the other operations; creating places, selects and saves the object', () => {
   const store = setup()
-  assert.equal(openPrimitiveMenu(store, 100, 100), true)
+  assert.equal(openPrimitiveMenu(store, [100, 100]), true)
   const menu = store.getState().primitiveMenu
   // No live camera: the floor point falls back to the centre of the cargo area.
   assert.deepEqual(menu.point, [0, 0.2, 0])
@@ -101,19 +103,19 @@ test('the menu opens off the products and closes with the other operations; crea
   assert.equal(store.getState().project.items.length, 0)
 
   // An attachment, walk mode or read-only closes it, and the last two refuse to open it.
-  openPrimitiveMenu(store, 10, 10)
+  openPrimitiveMenu(store, [10, 10])
   store.getState().setAttachment({ stage: 'menu', sourceItemId: 'x' })
   assert.equal(store.getState().primitiveMenu, null)
   store.getState().setAttachment(null)
-  openPrimitiveMenu(store, 10, 10)
+  openPrimitiveMenu(store, [10, 10])
   store.getState().setWalkMode(true)
   assert.equal(store.getState().primitiveMenu, null)
-  assert.equal(openPrimitiveMenu(store, 10, 10), false)
+  assert.equal(openPrimitiveMenu(store, [10, 10]), false)
   store.getState().setWalkMode(false)
-  openPrimitiveMenu(store, 10, 10)
+  openPrimitiveMenu(store, [10, 10])
   store.getState().setReadOnly(true)
   assert.equal(store.getState().primitiveMenu, null)
-  assert.equal(openPrimitiveMenu(store, 10, 10), false)
+  assert.equal(openPrimitiveMenu(store, [10, 10]), false)
 })
 
 test('while the menu is open the keyboard only closes it', () => {
@@ -121,7 +123,46 @@ test('while the menu is open the keyboard only closes it', () => {
   assert.equal(shortcutFor({ key: 'Delete' }, state), null)
   assert.equal(shortcutFor({ key: 'z', metaKey: true }, state), null)
   const store = setup()
-  openPrimitiveMenu(store, 10, 10)
+  openPrimitiveMenu(store, [10, 10])
   shortcutFor({ key: 'Escape' }, state).run(store.getState(), store)
   assert.equal(store.getState().primitiveMenu, null)
+})
+
+const key = (k, extra = {}) => ({ key: k, metaKey: true, ctrlKey: false, shiftKey: false, ...extra })
+
+test('⌘A opens the menu under the pointer over the scene, the object going on the floor under it; ⌘⇧A selects everything', () => {
+  const store = setup()
+  // A canvas 800 × 600 at (100, 50), a camera 3 m above (0.5, ·, -1) looking straight down.
+  const canvas = { getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }) }
+  const camera = new PerspectiveCamera(45, 800 / 600, 0.05, 150)
+  camera.position.set(0.5, 3, -1)
+  camera.rotation.set(-Math.PI / 2, 0, 0)
+  camera.updateMatrixWorld()
+  store.setState({ captureRefs: { gl: { domElement: canvas }, scene: null, camera } })
+
+  // Over a panel, or after leaving the scene, the pointer does not count.
+  trackScenePointer(store, {}, [500, 350])
+  assert.equal(store.getState().scenePointer.client, null)
+  trackScenePointer(store, canvas, [500, 350])
+  assert.deepEqual(store.getState().scenePointer.client, [500, 350])
+
+  shortcutFor(key('a'), store.getState()).run(store.getState(), store)
+  const menu = store.getState().primitiveMenu
+  // At the pointer, raised to fit whole in the view (600 − 380 − 12).
+  assert.deepEqual(menu.screen, [400, 208])
+  assert.ok(Math.abs(menu.point[0] - 0.5) < 1e-9 && Math.abs(menu.point[1] - 0.2) < 1e-9 && Math.abs(menu.point[2] + 1) < 1e-9, menu.point.join(', '))
+  store.getState().setPrimitiveMenu(null)
+
+  // Off the scene: the menu in the middle of the view, the object at the centre of the cargo area.
+  trackScenePointer(store, null, null)
+  shortcutFor(key('a', { metaKey: false, ctrlKey: true }), store.getState()).run(store.getState(), store)
+  assert.deepEqual(store.getState().primitiveMenu.screen, [264, 110])
+  assert.deepEqual(store.getState().primitiveMenu.point, [0, 0.2, 0])
+  store.getState().setPrimitiveMenu(null)
+
+  createPrimitive(store, sphere(0.3))
+  createPrimitive(store, box(0.3, 0.3, 0.3))
+  shortcutFor(key('a', { shiftKey: true }), store.getState()).run(store.getState(), store)
+  assert.equal(store.getState().primitiveMenu, null)
+  assert.equal(selectSelectionIds(store.getState()).length, 2)
 })

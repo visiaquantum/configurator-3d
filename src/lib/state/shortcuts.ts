@@ -1,5 +1,6 @@
 import { toggleAssemblyLock } from '../scene/commands'
 import { copySelection, duplicateSelection, pasteClipboard } from '../scene/clipboard'
+import { openPrimitiveMenu } from '../scene/primitiveShape'
 import { selectSelectionIds } from './selectors'
 import type { ConfiguratorState, ConfiguratorStore } from './store'
 
@@ -11,7 +12,7 @@ export interface ShortcutKey {
 }
 
 export interface Shortcut {
-  /** `store` is needed by the commands that publish a notice (copy, paste). */
+  /** `store` is needed by the commands that publish a notice or open a menu (copy, paste, new object). */
   run: (state: ConfiguratorState, store?: ConfiguratorStore) => void
   /** True when the browser's own handling of the key must be suppressed. */
   preventDefault: boolean
@@ -47,7 +48,10 @@ export function shortcutFor(key: ShortcutKey, state: Pick<ConfiguratorState, 'at
   if (mod && k === 'z') return { run: (s) => (key.shiftKey ? s.redo() : s.undo()), preventDefault: true }
   if (mod && k === 'y') return { run: (s) => s.redo(), preventDefault: true }
   if (mod && k === 'v') return { run: (_, store) => { if (store) pasteClipboard(store) }, preventDefault: true }
-  if (mod && k === 'a') return { run: (s) => s.selectMany(s.project?.items.map((item) => item.id) ?? []), preventDefault: true }
+  // ⌘A makes a box or a sphere under the pointer; with Shift it selects everything.
+  if (mod && k === 'a') return key.shiftKey
+    ? { run: (s) => s.selectMany(s.project?.items.map((item) => item.id) ?? []), preventDefault: true }
+    : { run: (_, store) => { if (store) openPrimitiveMenu(store) }, preventDefault: true }
   if (mod && state.selectedId && k === 'c') return { run: (_, store) => { if (store) copySelection(store) }, preventDefault: true }
   if (mod && state.selectedId && k === 'd') return { run: (_, store) => { if (store) duplicateSelection(store) }, preventDefault: true }
   if (mod) return null

@@ -6,6 +6,7 @@ import {
   chooseAttachmentTarget,
   compatibleCatalogIds,
   isPrimitiveShapeId,
+  PRIMITIVE_MENU_KEYS,
   loadCatalogRevision,
   parseProject,
   parseScenePlan,
@@ -172,7 +173,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   // configurator keeps them beside the catalogue it was given.
   const knownProducts = useConfiguratorStore((s) => s.catalog)
   const shapes = useMemo(() => Object.values(knownProducts).filter((item) => item.shape), [knownProducts])
-  // Boxes and spheres made with the scene's right-click menu are listed apart from the assistant's objects.
+  // Boxes and spheres made with ⌘A over the scene are listed apart from the assistant's objects.
   const generated = useMemo(() => shapes.filter((item) => !isPrimitiveShapeId(item.id)), [shapes])
   const primitives = useMemo(() => shapes.filter((item) => isPrimitiveShapeId(item.id)), [shapes])
   const byId = useMemo(() => new Map([...items, ...shapes].map((item) => [item.id, item])), [items, shapes])
@@ -372,7 +373,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           </details>}
           {primitives.length > 0 && <details open className="app-category">
             <summary>Forme semplici<span>{primitives.length}</span></summary>
-            <small className="app-category-hint">Tasto destro sulla scena per creare un cubo o una sfera.</small>
+            <small className="app-category-hint">{PRIMITIVE_MENU_KEYS} sulla scena per creare un cubo o una sfera.</small>
             <div className="app-product-list">
               {primitives.filter((product) => found(product.label)).map((product) =>
                 <ProductCard key={product.id} product={product} disabled={!!attachment} onAdd={() => cfg.current?.addItem(product)} compatibility={null} />)}
@@ -402,7 +403,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
         </aside>
       </main>
       {aiOn && <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} canAdd={!attachment} onAdd={(product) => cfg.current?.addItem(product)} />}
-      <footer className="app-status-bar"><span><span>Trascina · Sposta</span><span>Rotellina · Zoom</span><span>Tasto destro · Aggancia</span><span>Tasto destro nel vuoto · Cubo o sfera</span></span><span>Scala reale · Coordinate in metri</span></footer>
+      <footer className="app-status-bar"><span><span>Trascina · Sposta</span><span>Rotellina · Zoom</span><span>Tasto destro · Aggancia</span><span>{PRIMITIVE_MENU_KEYS} · Cubo o sfera</span></span><span>Scala reale · Coordinate in metri</span></footer>
     </>
   )
 }

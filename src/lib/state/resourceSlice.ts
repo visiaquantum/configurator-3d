@@ -29,6 +29,7 @@ export function createResourceSlice(set: SetState, get: GetState): SceneResource
     assetErrors: {},
     preloadProducts: [],
     itemRegistry: createItemRegistry(),
+    scenePointer: { client: null },
     captureRefs: null,
     telemetryListener: null,
 

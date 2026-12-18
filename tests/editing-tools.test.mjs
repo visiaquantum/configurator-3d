@@ -104,8 +104,8 @@ test('Ctrl/Cmd+click builds a selection; delete removes it in one undo entry', (
   assert.deepEqual(selectSelectionIds(e.state()), [])
   e.state().undo()
   assert.deepEqual(e.state().exportProject(), before)
-  // ⌘A selects everything.
-  shortcutFor({ key: 'a', metaKey: true, ctrlKey: false, shiftKey: false }, e.state()).run(e.state(), e.store)
+  // ⌘⇧A selects everything (⌘A alone makes a new box or sphere).
+  shortcutFor({ key: 'a', metaKey: true, ctrlKey: false, shiftKey: true }, e.state()).run(e.state(), e.store)
   assert.equal(selectSelectionIds(e.state()).length, e.state().project.items.length)
 })
 
