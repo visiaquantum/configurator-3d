@@ -206,3 +206,9 @@ export type {
   Euler,
 } from './types'
 export { PROJECT_SCHEMA_VERSION } from './types'
+export { ScenePlanSchema, SceneActionSchema, ScenePlanError, parseScenePlan, SCENE_PLAN_LIMITS, SCENE_ACTION_OPS } from './io/scenePlan'
+export type { SceneAction, ScenePlan } from './io/scenePlan'
+export { runScenePlan, waitForScene, wallAt } from './scene/scenePlan'
+export type { ScenePlanResult, SceneStepResult, ScenePlanOptions, SceneNeeds, EnclosureWall } from './scene/scenePlan'
+export { sceneBrief } from './scene/sceneBrief'
+export type { SceneBrief } from './scene/sceneBrief'

@@ -218,7 +218,8 @@ test('the example the model is taught with is itself a valid object of the size 
   const { calls, fetchImpl } = provider(() => completion(answer(null, 'ok')))
   await converse([user('x')], env, fetchImpl)
   const prompt = calls[0].body.messages[0].content
-  const example = JSON.parse(prompt.slice(prompt.indexOf('{"reply"')))
+  const example = JSON.parse(prompt.slice(prompt.lastIndexOf('{"reply"')))
+  assert.equal(example.actions, null)
   const recipe = toRecipe(example.shape, 'shape-example')
   assert.equal(recipe.parts.length, 7)
   const [width, height, depth] = shapeCatalogItem(recipe).size

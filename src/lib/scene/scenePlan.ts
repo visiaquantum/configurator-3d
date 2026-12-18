@@ -141,21 +141,29 @@ async function ready(run: Run, products: string[], items: string[]): Promise<voi
 
 /** Outward direction of a product's front, from the points of its front face, in the item frame. */
 function frontOf(points: ItemSnapPoint[]): Vec3 | null {
-  const outer = points.find((point) => point.kind === 'frontale_est')
-  if (outer) return outer.normal
-  const inner = points.find((point) => point.kind === 'frontale_int')
-  return inner ? inner.normal.map((value) => -value) as Vec3 : null
+  const outer = points.find((point) => point.kind === 'frontale_est' && point.normal)?.normal
+  if (outer) return outer
+  const inner = points.find((point) => point.kind === 'frontale_int' && point.normal)?.normal
+  return inner ? inner.map((value) => -value) as Vec3 : null
 }
 
-/** The horizontal direction from the wall nearest to `anchor` into the enclosure, or null without bounds. */
-function inwardAt(state: ConfiguratorState, anchor: Anchor): Vec3 | null {
+export type EnclosureWall = 'left' | 'right' | 'front' | 'rear'
+
+/**
+ * The wall of the enclosure nearest to `anchor` and the horizontal direction
+ * from it into the enclosure, or null without bounds. Scene frame: +X is the
+ * right side, -Z the cab.
+ */
+export function wallAt(state: Pick<ConfiguratorState, 'interiorBBox' | 'enclosureBBox'>, anchor: Anchor): { wall: EnclosureWall; inward: Vec3 } | null {
   const bounds = selectCollisionBounds(state)
   if (!bounds) return null
-  const walls: Array<[number, Vec3]> = [
-    [anchor.position[0] - bounds.min[0], [1, 0, 0]], [bounds.max[0] - anchor.position[0], [-1, 0, 0]],
-    [anchor.position[2] - bounds.min[2], [0, 0, 1]], [bounds.max[2] - anchor.position[2], [0, 0, -1]],
+  const walls: Array<{ distance: number; wall: EnclosureWall; inward: Vec3 }> = [
+    { distance: anchor.position[0] - bounds.min[0], wall: 'left', inward: [1, 0, 0] },
+    { distance: bounds.max[0] - anchor.position[0], wall: 'right', inward: [-1, 0, 0] },
+    { distance: anchor.position[2] - bounds.min[2], wall: 'front', inward: [0, 0, 1] },
+    { distance: bounds.max[2] - anchor.position[2], wall: 'rear', inward: [0, 0, -1] },
   ]
-  return walls.reduce((nearest, wall) => (wall[0] < nearest[0] ? wall : nearest))[1]
+  return walls.reduce((nearest, wall) => (wall.distance < nearest.distance ? wall : nearest))
 }
 
 const basePointsOf = (state: ConfiguratorState, item: PlacedItem) =>
@@ -201,7 +209,7 @@ async function anchor(run: Run, action: Extract<SceneAction, { op: 'anchor' }>):
   }
   // The front looks into the vehicle, away from the wall the anchor is on.
   const front = frontOf(snapsForItem(itemOf(run, id), live(run).itemSnaps, live(run).itemRules))
-  const inward = inwardAt(live(run), target)
+  const inward = wallAt(live(run), target)?.inward
   let turned = false
   if (front && inward && !run.turned.has(id)) {
     const yaw = itemOf(run, id).rotation[1]
@@ -259,7 +267,7 @@ async function mirror(run: Run, action: Extract<SceneAction, { op: 'mirror' }>):
   const had = mirrorPairConstraint(item)?.target
   setMirrorPairDistance(store, id, nearest)
   const pair = mirrorPairConstraint(itemOf(run, id))
-  if (!pair?.target || Math.abs(pair.distance - nearest) > 1e-9) throw new StepError(`La coppia di ${label} non può essere creata o spostata (componente bloccato)`)
+  if (!pair?.target || Math.abs((pair.distance ?? 0) - nearest) > 1e-9) throw new StepError(`La coppia di ${label} non può essere creata o spostata (componente bloccato)`)
   if (action.ref) run.refs.set(action.ref, pair.target)
   if (!had) run.created.push(pair.target)
   await ready(run, [], [id, pair.target])
@@ -293,10 +301,14 @@ function holesFor(state: ConfiguratorState, host: PlacedItem, product: CatalogIt
     .sort((a, b) => (a.heightMm ?? Infinity) - (b.heightMm ?? Infinity) || naturally.compare(a.point.id, b.point.id))
 }
 
-type Placed = { ok: true; id: string } | { ok: false; reason: string; message: string }
+type Placed = { ok: true; id: string; warning?: string } | { ok: false; reason: string; message: string }
 
-/** One new `product` on a point of `host`, seated as «add on a hole» seats it; refused on a wheel arch. */
-async function placeOn(run: Run, host: PlacedItem, product: CatalogItem, pointId: string): Promise<Placed> {
+/**
+ * One new `product` on a point of `host`, seated as «add on a hole» seats it;
+ * refused on a wheel arch and, with `inside`, where it would reach out of the
+ * enclosure (a single part may: the interface warns and allows it).
+ */
+async function placeOn(run: Run, host: PlacedItem, product: CatalogItem, pointId: string, inside = false): Promise<Placed> {
   const state = live(run)
   const id = nanoid(8)
   const fit = productFitsOnPoint(state, host.id, pointId, id).find((entry) => entry.catalogId === product.id)
@@ -305,10 +317,11 @@ async function placeOn(run: Run, host: PlacedItem, product: CatalogItem, pointId
   if (fit.status !== 'fits' || !fit.preview || !pose?.position || !pose.rotation) return { ok: false, reason: fit.status, message: fit.message }
   const part: PlacedItem = { id, catalogId: product.id, position: pose.position, rotation: pose.rotation }
   if (crossesBody({ ...state, project: { ...state.project!, items: [...state.project!.items, part] } }, id)) return { ok: false, reason: 'relief', message: 'urta il passaruota' }
+  if (inside && fit.preview.warning) return { ok: false, reason: 'outside', message: 'esce dal vano' }
   state.insertItems([part], fit.preview.joints.filter((joint) => joint.sourceItemId === id || joint.targetItemId === id))
   run.created.push(id)
   await ready(run, [], [id])
-  return { ok: true, id }
+  return { ok: true, id, ...(fit.preview.warning ? { warning: fit.preview.warning } : {}) }
 }
 
 async function hang(run: Run, action: Extract<SceneAction, { op: 'hang' }>): Promise<StepOutcome> {
@@ -324,7 +337,7 @@ async function hang(run: Run, action: Extract<SceneAction, { op: 'hang' }>): Pro
   const placed = entry.status === 'free' ? await placeOn(run, host, product, entry.point.id) : { ok: false as const, reason: entry.status, message: entry.message }
   if (!placed.ok) throw new StepError(`${product.label} non va sul foro ${number} di ${labelOf(run, host)}: ${placed.message}`)
   if (action.ref) run.refs.set(action.ref, placed.id)
-  return { message: `${product.label} appeso al foro ${number} di ${labelOf(run, host)}`, itemIds: [placed.id] }
+  return { message: `${product.label} appeso al foro ${number} di ${labelOf(run, host)}${placed.warning ? ` (attenzione: ${placed.warning})` : ''}`, itemIds: [placed.id] }
 }
 
 async function fill(run: Run, action: Extract<SceneAction, { op: 'fill' }>): Promise<StepOutcome> {
@@ -339,7 +352,7 @@ async function fill(run: Run, action: Extract<SceneAction, { op: 'fill' }>): Pro
   for (const entry of action.from === 'top' ? [...holes].reverse() : holes) {
     if (placed.length >= (action.count ?? Infinity)) break
     if (entry.status !== 'free') { refused.set(entry.status, entry.message); continue }
-    const result = await placeOn(run, itemOf(run, hostId), product, entry.point.id)
+    const result = await placeOn(run, itemOf(run, hostId), product, entry.point.id, true)
     if (result.ok) placed.push({ id: result.id, hole: holes.indexOf(entry) + 1 })
     else refused.set(result.reason, result.message)
   }
