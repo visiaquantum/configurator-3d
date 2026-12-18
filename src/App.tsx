@@ -67,18 +67,12 @@ const ASSISTANT_SUGGESTIONS = ['Monta due fianchi a sinistra e riempili di casse
 const ASSISTANT_SHORTCUT = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
 /**
- * The AI features (assistant, ⌘K, «Chiedi all’assistente») can be turned off
- * twice: for the whole deployment with `AI_ENABLED=false` (`vite.config.ts`:
- * no switch, the endpoint answers 404), or by the user with the «IA» switch
- * in the header, kept in this browser. Objects already generated stay usable.
+ * The AI features (assistant, ⌘K, «Chiedi all’assistente») are turned on or
+ * off only by the deployment, with `AI_ENABLED` (`vite.config.ts`; off: the
+ * endpoint answers 404 too). The page offers no switch. Objects already
+ * generated stay usable either way.
  */
-const AI_AVAILABLE = typeof __AI_ENABLED__ === 'undefined' || __AI_ENABLED__ !== false
-const AI_STORAGE_KEY = 'configurator-3d:ai'
-
-function initialAi(): boolean {
-  if (!AI_AVAILABLE) return false
-  try { return window.localStorage.getItem(AI_STORAGE_KEY) !== 'off' } catch { return true }
-}
+const AI_ON = typeof __AI_ENABLED__ === 'undefined' || __AI_ENABLED__ !== false
 
 const PROJECT_METADATA: ProjectMetadata = { name: 'Nuovo allestimento' }
 
@@ -199,16 +193,11 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   // An operation owns the selection until it is confirmed or cancelled.
   const canInspect = !!selected && !attachment && !seriesOpen
 
-  const [aiOn, setAiOn] = useState(initialAi)
-  useEffect(() => {
-    if (!AI_AVAILABLE) return
-    try { window.localStorage.setItem(AI_STORAGE_KEY, aiOn ? 'on' : 'off') } catch { /* The switch also works when browser storage is unavailable. */ }
-  }, [aiOn])
   // The assistant opens like a spotlight, from anywhere in the page.
   const [assistantOpen, setAssistantOpen] = useState(false)
   useEffect(() => {
-    // Off: ⌘K is the browser's again, and the conversation is dropped with the assistant.
-    if (!aiOn) return
+    // Off for the deployment: ⌘K stays the browser's.
+    if (!AI_ON) return
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
@@ -216,7 +205,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [aiOn])
+  }, [])
   const hasContext = !!operation || canInspect
   const inContext = hasContext && !catalogOnTop
 
@@ -324,9 +313,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
             <button aria-label="Tema chiaro" aria-pressed={theme === 'light'} onClick={() => setTheme('light')} title="Tema chiaro"><Icon name="sun" size={15} /><span>Chiaro</span></button>
             <button aria-label="Tema scuro" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')} title="Tema scuro"><Icon name="moon" size={15} /><span>Scuro</span></button>
           </div>
-          {AI_AVAILABLE && <button className="app-ai-switch" role="switch" aria-checked={aiOn} aria-label="Funzionalità IA" onClick={() => { setAiOn(!aiOn); setAssistantOpen(false) }}
-            title={aiOn ? 'Disattiva le funzionalità IA: assistente e generazione di oggetti' : 'Attiva le funzionalità IA'}><span className="app-ai-switch-track" aria-hidden="true" /><span>IA</span></button>}
-          {aiOn && <button aria-label="Assistente IA" aria-keyshortcuts="Meta+K Control+K" onClick={() => setAssistantOpen(true)}><Icon name="search" size={16} /><span>Assistente IA</span><kbd>{ASSISTANT_SHORTCUT}</kbd></button>}
+          {AI_ON && <button aria-label="Assistente IA" aria-keyshortcuts="Meta+K Control+K" onClick={() => setAssistantOpen(true)}><Icon name="search" size={16} /><span>Assistente IA</span><kbd>{ASSISTANT_SHORTCUT}</kbd></button>}
           <button aria-label="Apri progetto" onClick={() => fileRef.current?.click()}><Icon name="folder" size={16} /><span>Apri progetto</span></button><button className="app-primary-action" aria-label="Nuovo progetto" onClick={handleNewProject}><Icon name="plus" size={16} /><span>Nuovo progetto</span></button>
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="File progetto" onChange={(event) => { const file = event.target.files?.[0]; if (file) void file.text().then((text) => openProject(text)); event.target.value = '' }} />
@@ -363,9 +350,9 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           <p className="app-sidebar-intro">Seleziona un componente per aggiungerlo al progetto. Catalogo <code>{revision}</code>.</p>
           {built.issues.length > 0 && <details className="app-catalog-issues"><summary>{catalogErrors.length ? `${catalogErrors.length} prodotti esclusi dal catalogo` : `${built.issues.length} avvisi del catalogo`}</summary><ul>{built.issues.map((issue, index) => <li key={index} className={issue.level}>{issue.message}</li>)}</ul></details>}
           {selected && <label className="app-compatible-filter"><input type="checkbox" checked={compatibleOnly} onChange={(event) => setCompatibleOnly(event.target.checked)} />Solo compatibili con {selectedLabel}</label>}
-          {(aiOn || generated.length > 0) && <details open className="app-category">
+          {(AI_ON || generated.length > 0) && <details open className="app-category">
             <summary>Generati con IA<span>{generated.length}</span></summary>
-            {aiOn && <button className="app-assistant-open" onClick={() => setAssistantOpen(true)}><Icon name="search" size={14} />Chiedi all’assistente<kbd>{ASSISTANT_SHORTCUT}</kbd></button>}
+            {AI_ON && <button className="app-assistant-open" onClick={() => setAssistantOpen(true)}><Icon name="search" size={14} />Chiedi all’assistente<kbd>{ASSISTANT_SHORTCUT}</kbd></button>}
             <div className="app-product-list">
               {generated.filter((product) => found([product.label, product.description].join(' '))).map((product) =>
                 <ProductCard key={product.id} product={product} disabled={!!attachment} onAdd={() => cfg.current?.addItem(product)} compatibility={null} />)}
@@ -402,7 +389,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           </div>
         </aside>
       </main>
-      {aiOn && <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} canAdd={!attachment} onAdd={(product) => cfg.current?.addItem(product)} />}
+      {AI_ON && <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} canAdd={!attachment} onAdd={(product) => cfg.current?.addItem(product)} />}
       <footer className="app-status-bar"><span><span>Trascina · Sposta</span><span>Rotellina · Zoom</span><span>Tasto destro · Aggancia</span><span>{PRIMITIVE_MENU_KEYS} · Cubo o sfera</span></span><span>Scala reale · Coordinate in metri</span></footer>
     </>
   )

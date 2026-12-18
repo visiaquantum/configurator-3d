@@ -93,7 +93,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, '')
   return {
     plugins: [react(), shapeApi(env)],
-    // Only the switch reaches the page (`AI_ENABLED=false` hides the assistant), never the key.
+    // Only the on/off flag reaches the page (`AI_ENABLED=false` hides the assistant), never the key.
     define: { __AI_ENABLED__: JSON.stringify(isAiEnabled(env)) },
     // Demo output is kept out of `dist/`: that directory is the published
     // package (`files: ["dist"]`), and a demo build would otherwise overwrite
