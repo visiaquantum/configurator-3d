@@ -9,6 +9,7 @@ import { useConfiguratorStore, useConfiguratorStoreApi } from '../state/store'
 import { selectAssemblyView } from '../state/selectors'
 import { prepareProductAsset, productAssetKey } from './productAsset'
 import { productFitsOnPoint, productsToLoad } from './addOnPoint'
+import { variantsToLoad } from './variants'
 import { seriesPreviewFor } from './series'
 import { own } from '../util/record'
 
@@ -99,12 +100,13 @@ function ProductMetadataLoader({ product }: { product: CatalogItem }) {
 
 /**
  * Loads the products offered on the chosen host point, so whether each fits
- * can be checked before any is placed. The GLB cache is shared with the
+ * can be checked before any is placed, and the other variants of the selected
+ * item, so it can change to one at once. The GLB cache is shared with the
  * placed items: the one chosen then appears at once.
  */
 export function CandidateLoaders() {
   const store = useConfiguratorStoreApi()
-  const ids = useConfiguratorStore(useShallow((state) => productsToLoad(state)))
+  const ids = useConfiguratorStore(useShallow((state) => [...new Set([...productsToLoad(state), ...variantsToLoad(state), ...state.preloadProducts])]))
   const catalog = useConfiguratorStore((state) => state.catalog)
   return <>{ids.map((id) => {
     const product = own(catalog, id)

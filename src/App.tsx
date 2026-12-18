@@ -7,11 +7,13 @@ import {
   compatibleCatalogIds,
   loadCatalogRevision,
   parseProject,
+  parseShapeRecipe,
   productCompatibility,
   searchMatcher,
   selectOperation,
   selectSelectionIds,
   serializeProject,
+  shapeCatalogItem,
   ProjectParseError,
   useConfiguratorStore,
   useConfiguratorStoreApi,
@@ -32,6 +34,7 @@ import type {
   ProjectData,
   ProjectIssue,
   ProjectMetadata,
+  ShapeRecipe,
 } from './lib'
 
 /**
@@ -41,6 +44,18 @@ import type {
  * new product is a GLB and a manifest entry, never a code change.
  */
 const CATALOG_URL = '/catalog/current.json'
+
+/**
+ * Backend of the assistant: `POST { messages }` → `{ reply, recipe? }`, the
+ * recipe being an object the language model made of primitives. The API key
+ * lives there, never in the page.
+ */
+const ASSISTANT_URL = '/api/generate'
+/** The backend's limits, applied before sending. */
+const ASSISTANT_LIMITS = { text: 2000, turns: 30, files: 4, bytes: 3_000_000 }
+const ASSISTANT_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp,image/gif,text/*,.txt,.md,.csv,.json'
+const ASSISTANT_SUGGESTIONS = ['Estintore a polvere da 6 kg', 'Tanica blu da 20 litri', 'Cubo di 30 cm di lato']
+const ASSISTANT_SHORTCUT = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
 const PROJECT_METADATA: ProjectMetadata = { name: 'Nuovo allestimento' }
 
@@ -131,7 +146,11 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   const operation = useConfiguratorStore(selectOperation)
   const project = useConfiguratorStore((s) => s.project)
   const selected = project?.items.find((item) => item.id === selectedId)
-  const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  // Objects generated in this session or saved in the open project: the
+  // configurator keeps them beside the catalogue it was given.
+  const knownProducts = useConfiguratorStore((s) => s.catalog)
+  const generated = useMemo(() => Object.values(knownProducts).filter((item) => item.shape), [knownProducts])
+  const byId = useMemo(() => new Map([...items, ...generated].map((item) => [item.id, item])), [items, generated])
   const [initialVehicle] = useState(() => vehicles[0])
   // Props the configurator resets on: stable for the life of this revision.
   const enclosure = useMemo(() => initialVehicle?.enclosure ?? { glbUrl: '' }, [initialVehicle])
@@ -153,6 +172,18 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
   useLayoutEffect(() => { contextPanel.current?.scrollTo({ top: 0 }) }, [selectedId, operation, stage])
   // An operation owns the selection until it is confirmed or cancelled.
   const canInspect = !!selected && !attachment && !seriesOpen
+
+  // The assistant opens like a spotlight, from anywhere in the page.
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      setAssistantOpen((open) => !open)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const hasContext = !!operation || canInspect
   const inContext = hasContext && !catalogOnTop
 
@@ -260,6 +291,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
             <button aria-label="Tema chiaro" aria-pressed={theme === 'light'} onClick={() => setTheme('light')} title="Tema chiaro"><Icon name="sun" size={15} /><span>Chiaro</span></button>
             <button aria-label="Tema scuro" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')} title="Tema scuro"><Icon name="moon" size={15} /><span>Scuro</span></button>
           </div>
+          <button aria-label="Assistente IA" aria-keyshortcuts="Meta+K Control+K" onClick={() => setAssistantOpen(true)}><Icon name="search" size={16} /><span>Assistente IA</span><kbd>{ASSISTANT_SHORTCUT}</kbd></button>
           <button aria-label="Apri progetto" onClick={() => fileRef.current?.click()}><Icon name="folder" size={16} /><span>Apri progetto</span></button><button className="app-primary-action" aria-label="Nuovo progetto" onClick={handleNewProject}><Icon name="plus" size={16} /><span>Nuovo progetto</span></button>
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="File progetto" onChange={(event) => { const file = event.target.files?.[0]; if (file) void file.text().then((text) => openProject(text)); event.target.value = '' }} />
@@ -296,6 +328,14 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           <p className="app-sidebar-intro">Seleziona un componente per aggiungerlo al progetto. Catalogo <code>{revision}</code>.</p>
           {built.issues.length > 0 && <details className="app-catalog-issues"><summary>{catalogErrors.length ? `${catalogErrors.length} prodotti esclusi dal catalogo` : `${built.issues.length} avvisi del catalogo`}</summary><ul>{built.issues.map((issue, index) => <li key={index} className={issue.level}>{issue.message}</li>)}</ul></details>}
           {selected && <label className="app-compatible-filter"><input type="checkbox" checked={compatibleOnly} onChange={(event) => setCompatibleOnly(event.target.checked)} />Solo compatibili con {selectedLabel}</label>}
+          <details open className="app-category">
+            <summary>Generati con IA<span>{generated.length}</span></summary>
+            <button className="app-assistant-open" onClick={() => setAssistantOpen(true)}><Icon name="search" size={14} />Chiedi all’assistente<kbd>{ASSISTANT_SHORTCUT}</kbd></button>
+            <div className="app-product-list">
+              {generated.filter((product) => found([product.label, product.description].join(' '))).map((product) =>
+                <ProductCard key={product.id} product={product} disabled={!!attachment} onAdd={() => cfg.current?.addItem(product)} compatibility={null} />)}
+            </div>
+          </details>
           <div className="app-catalog">
             {built.categories.map((category) => {
               const group = matches.filter((product) => (product.category ?? '') === category)
@@ -319,6 +359,7 @@ function Workspace({ catalog, theme, setTheme, onCatalog }: {
           </div>
         </aside>
       </main>
+      <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} canAdd={!attachment} onAdd={(product) => cfg.current?.addItem(product)} />
       <footer className="app-status-bar"><span><span>Trascina · Sposta</span><span>Rotellina · Zoom</span><span>Tasto destro · Aggancia</span></span><span>Scala reale · Coordinate in metri</span></footer>
     </>
   )
@@ -343,7 +384,7 @@ function ProductCard({ product, disabled, onAdd, compatibility }: {
         ? <img src={product.previewUrl} alt="" width={68} height={62} loading="lazy" onError={() => setFailed(true)} />
         : <Icon name="cube" size={24} />}</span>
       <span className="app-product-info"><strong>{product.label}</strong>
-        <small>{product.code} · {product.size?.map((value) => Math.round(value * (product.scale ?? 1) * 1000)).join(' × ')} mm</small>
+        <small>{product.code ?? 'Fuori catalogo'} · {product.size?.map((value) => Math.round(value * (product.scale ?? 1) * 1000)).join(' × ')} mm</small>
         {compatibility && (compatibility.compatible
           ? <span className="app-compatible-badge">Compatibile</span>
           : <span className="app-incompatible-note">{INCOMPATIBILITY_LABELS[compatibility.reason!]}</span>)}
@@ -354,5 +395,137 @@ function ProductCard({ product, disabled, onAdd, compatibility }: {
       {product.description && <p>{product.description}</p>}
       {!!product.instructions?.length && <ol>{product.instructions.map((step, index) => <li key={index}>{step}</li>)}</ol>}
     </details>}
+  </div>
+}
+
+interface AssistantFile { name: string; type: string; size: number; /** Base64. */ data: string }
+type AssistantTurn =
+  | { role: 'user'; text: string; files: AssistantFile[] }
+  | { role: 'assistant'; text: string; recipe?: ShapeRecipe; failed?: boolean }
+
+const isAssistantDocument = (file: File) => file.type === 'application/pdf' || /^image\/(png|jpeg|webp|gif)$/.test(file.type) ||
+  file.type.startsWith('text/') || file.type === 'application/json' || /\.(txt|md|csv|json)$/i.test(file.name)
+
+const readBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,/, ''))
+  reader.onerror = () => reject(reader.error)
+  reader.readAsDataURL(file)
+})
+
+const fileSize = (bytes: number) => bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} kB` : `${+(bytes / 1_000_000).toFixed(1)} MB`
+
+/**
+ * The assistant, as a spotlight over the page (⌘K / Ctrl K): a conversation
+ * with the language model behind `ASSISTANT_URL`, which answers in words and,
+ * when asked for an object, with a recipe of primitives. A recipe is validated
+ * here before it can reach the scene, and the project saves it, so the object
+ * reopens without the backend. Documents (PDF, images, text) go along as
+ * reference. The conversation lasts until the page is reloaded or it is reset.
+ */
+function Assistant({ open, onClose, canAdd, onAdd }: {
+  open: boolean
+  onClose: () => void
+  canAdd: boolean
+  onAdd: (product: CatalogItem) => void
+}) {
+  const [turns, setTurns] = useState<AssistantTurn[]>([])
+  const [text, setText] = useState('')
+  const [files, setFiles] = useState<AssistantFile[]>([])
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const thread = useRef<HTMLDivElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (open) input.current?.focus() }, [open])
+  useEffect(() => { thread.current?.scrollTo({ top: thread.current.scrollHeight }) }, [turns, busy, open])
+
+  const attach = async (list: File[]) => {
+    const accepted: AssistantFile[] = []
+    const problems: string[] = []
+    let bytes = [...turns.flatMap((turn) => turn.role === 'user' ? turn.files : []), ...files].reduce((sum, file) => sum + file.size, 0)
+    for (const file of list) {
+      if (!isAssistantDocument(file)) problems.push(`«${file.name}»: formato non supportato`)
+      else if (files.length + accepted.length >= ASSISTANT_LIMITS.files) problems.push(`«${file.name}»: al massimo ${ASSISTANT_LIMITS.files} documenti per messaggio`)
+      else if (bytes + file.size > ASSISTANT_LIMITS.bytes) problems.push(`«${file.name}»: oltre i ${fileSize(ASSISTANT_LIMITS.bytes)} complessivi della conversazione`)
+      else {
+        bytes += file.size
+        accepted.push({ name: file.name, type: file.type, size: file.size, data: await readBase64(file) })
+      }
+    }
+    setFiles((current) => [...current, ...accepted])
+    setNotice(problems.join(' · ') || null)
+  }
+
+  const send = async (message = text.trim()) => {
+    if (busy || (!message && !files.length)) return
+    const history: AssistantTurn[] = [...turns, { role: 'user', text: message, files }]
+    setTurns(history)
+    setText('')
+    setFiles([])
+    setNotice(null)
+    setBusy(true)
+    try {
+      // A failed turn was never the model's: it is not part of what it said.
+      const messages = history.filter((turn) => turn.role === 'user' || !turn.failed).slice(-ASSISTANT_LIMITS.turns).map((turn) => turn.role === 'user'
+        ? { role: turn.role, text: turn.text, ...(turn.files.length ? { files: turn.files.map(({ name, type, data }) => ({ name, type, data })) } : {}) }
+        : { role: turn.role, text: turn.text, ...(turn.recipe ? { recipe: turn.recipe } : {}) })
+      const response = await fetch(ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) })
+      const body = await response.json().catch(() => null) as { reply?: unknown; recipe?: unknown; error?: string } | null
+      if (!body) throw new Error('Assistente non disponibile.')
+      if (!response.ok || typeof body.reply !== 'string') throw new Error(body.error ?? `Richiesta non riuscita (${response.status}).`)
+      setTurns([...history, { role: 'assistant', text: body.reply, ...(body.recipe ? { recipe: parseShapeRecipe(body.recipe) } : {}) }])
+    } catch (cause) {
+      setTurns([...history, { role: 'assistant', text: (cause as Error).message, failed: true }])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!open) return null
+  return <div className="app-assistant-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="app-assistant" role="dialog" aria-modal="true" aria-label="Assistente IA"
+      onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }}
+      onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void attach([...event.dataTransfer.files]) }}>
+      <form className="app-assistant-input" onSubmit={(event) => { event.preventDefault(); void send() }}>
+        <Icon name="search" size={18} />
+        <textarea ref={input} rows={1} aria-label="Messaggio per l’assistente" value={text} maxLength={ASSISTANT_LIMITS.text}
+          placeholder={turns.length ? 'Chiedi una modifica o un altro oggetto…' : 'Descrivi un oggetto da creare…'}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() } }}
+          onPaste={(event) => { const pasted = [...event.clipboardData.files]; if (pasted.length) { event.preventDefault(); void attach(pasted) } }} />
+        <button type="button" aria-label="Allega documenti" title="Allega PDF, immagini o file di testo" onClick={() => picker.current?.click()}><Icon name="folder" size={16} /></button>
+        <button type="submit" className="app-assistant-send" aria-label="Invia" title="Invia" disabled={busy || (!text.trim() && !files.length)}><Icon name="arrow" size={16} /></button>
+        <input ref={picker} type="file" hidden multiple accept={ASSISTANT_ACCEPT} aria-label="Documenti da allegare"
+          onChange={(event) => { void attach([...event.target.files ?? []]); event.target.value = '' }} />
+      </form>
+      {files.length > 0 && <ul className="app-assistant-files" aria-label="Documenti allegati">{files.map((file, index) => <li key={index}>{file.name}<small>{fileSize(file.size)}</small>
+        <button type="button" aria-label={`Rimuovi ${file.name}`} onClick={() => setFiles(files.filter((_, at) => at !== index))}><Icon name="close" size={12} /></button></li>)}</ul>}
+      {notice && <p className="app-assistant-notice" role="alert">{notice}</p>}
+      {turns.length > 0 || busy
+        ? <div ref={thread} className="app-assistant-thread" aria-live="polite">
+          {turns.map((turn, index) => turn.role === 'user'
+            ? <div key={index} className="app-assistant-turn user"><p>{turn.text}</p>{turn.files.length > 0 && <small>{turn.files.map((file) => file.name).join(' · ')}</small>}</div>
+            : <div key={index} className={`app-assistant-turn${turn.failed ? ' error' : ''}`} role={turn.failed ? 'alert' : undefined}><p>{turn.text}</p>
+              {turn.recipe && <AssistantShape recipe={turn.recipe} disabled={!canAdd} onAdd={(product) => { onAdd(product); onClose() }} />}</div>)}
+          {busy && <div className="app-assistant-turn pending" role="status">L’assistente sta lavorando…</div>}
+        </div>
+        : <div className="app-assistant-suggestions"><span>Prova con</span>{ASSISTANT_SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => void send(suggestion)}>{suggestion}</button>)}</div>}
+      <footer className="app-assistant-footer">
+        <span><kbd>Invio</kbd> invia · <kbd>Maiusc Invio</kbd> a capo · <kbd>Esc</kbd> chiude · PDF, immagini e testo fino a {fileSize(ASSISTANT_LIMITS.bytes)}. Messaggi e documenti sono inviati al servizio IA.</span>
+        {turns.length > 0 && <button type="button" disabled={busy} onClick={() => { setTurns([]); setFiles([]); setNotice(null); input.current?.focus() }}>Nuova conversazione</button>}
+      </footer>
+    </section>
+  </div>
+}
+
+/** The object of an assistant turn: what it is, how big, and the way into the scene. */
+function AssistantShape({ recipe, disabled, onAdd }: { recipe: ShapeRecipe; disabled: boolean; onAdd: (product: CatalogItem) => void }) {
+  const product = useMemo(() => shapeCatalogItem(recipe), [recipe])
+  return <div className="app-assistant-shape">
+    <span className="app-product-graphic"><Icon name="cube" size={22} /></span>
+    <span className="app-product-info"><strong>{product.label}</strong>
+      <small>{product.size?.map((value) => Math.round(value * 1000)).join(' × ')} mm · {recipe.parts.length} {recipe.parts.length === 1 ? 'forma' : 'forme'}</small></span>
+    <button type="button" disabled={disabled} title={disabled ? 'Concludi l’operazione in corso nella scena' : undefined} onClick={() => onAdd(product)}><Icon name="plus" size={14} />Aggiungi alla scena</button>
   </div>
 }

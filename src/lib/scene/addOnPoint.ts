@@ -129,7 +129,7 @@ const FIT_MESSAGES: Record<ProductFitStatus, string> = {
 }
 
 /** The project with the new part in it, still unplaced, so the attachment rules can be run on it. */
-function withNewPart(state: AssemblyView, part: PlacedItem): AssemblyView {
+export function withNewPart(state: AssemblyView, part: PlacedItem): AssemblyView {
   const itemRegistry = new Map(state.itemRegistry)
   itemRegistry.set(part.id, { id: part.id, group: new Group(), localCorners: [] })
   return { ...state, project: { ...state.project!, items: [...state.project!.items, part] }, itemRegistry, attachment: null }

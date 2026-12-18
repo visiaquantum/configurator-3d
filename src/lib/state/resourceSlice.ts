@@ -27,13 +27,18 @@ export function createResourceSlice(set: SetState, get: GetState): SceneResource
     interiorBBox: null,
     bodyRelief: null,
     assetErrors: {},
+    preloadProducts: [],
     itemRegistry: createItemRegistry(),
     captureRefs: null,
     telemetryListener: null,
 
     setCatalog: (items) => {
-      const catalog = Object.fromEntries(parseCatalog(items).map((item) => [item.id, item]))
       const previous = get()
+      // Generated objects belong to the session, not to the host's catalogue:
+      // a new product list leaves them in place for the items that use them.
+      const listed = new Set(items.map((item) => item.id))
+      const generated = Object.values(previous.catalog).filter((item) => item.shape && !listed.has(item.id))
+      const catalog = Object.fromEntries(parseCatalog([...items, ...generated]).map((item) => [item.id, item]))
       if (JSON.stringify(previous.catalog) === JSON.stringify(catalog)) return
       // A changed product invalidates its hydrated metadata; the rest stays.
       const changed = new Set(Object.keys(previous.catalog).filter((id) =>
@@ -95,6 +100,9 @@ export function createResourceSlice(set: SetState, get: GetState): SceneResource
     setRuntimeAnchors: (anchors) => set({ runtimeAnchors: anchors }),
     setEnclosureBBox: (b) => set({ enclosureBBox: b }),
     setInteriorBBox: (b) => set({ interiorBBox: b }),
+    setPreloadProducts: (catalogIds) => set((s) => (
+      s.preloadProducts.length === catalogIds.length && s.preloadProducts.every((id, index) => id === catalogIds[index]) ? s : { preloadProducts: catalogIds }
+    )),
     setBodyRelief: (relief) => set({ bodyRelief: relief }),
     setCaptureRefs: (refs) => set({ captureRefs: refs }),
     setTelemetryListener: (listener) => set({ telemetryListener: listener }),

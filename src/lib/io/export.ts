@@ -3,6 +3,7 @@ import type { Camera, Material, Object3D, Scene, WebGLRenderer } from 'three'
 import type { AssemblyManifest, CatalogItem, ProjectData, ValidationIssue } from '../types'
 import { definitionFor } from '../assembly/manifest'
 import { enclosureGeometryForExport } from '../scene/enclosureCutaway'
+import { withoutLockTint } from '../scene/itemMaterials'
 
 export interface BomLine {
   code: string
@@ -49,7 +50,8 @@ export function buildProjectBom(
  *
  * The current frame may have been drawn with the depth/colour buffer left in a
  * non-default state by drei helpers (Environment, etc.) — re-rendering here
- * guarantees a clean frame whose pixels reflect what the user sees.
+ * guarantees a clean frame whose pixels reflect what the user sees, short of
+ * the colour that marks locked parts in the editor.
  */
 export function captureCanvasImage(
   gl: WebGLRenderer,
@@ -57,7 +59,7 @@ export function captureCanvasImage(
   camera: Camera,
   mimeType: string = 'image/png',
 ): string {
-  gl.render(scene, camera)
+  withoutLockTint(scene, () => gl.render(scene, camera))
   return gl.domElement.toDataURL(mimeType)
 }
 
@@ -72,7 +74,7 @@ export function captureCanvasBlob(
   camera: Camera,
   mimeType: string = 'image/png',
 ): Promise<Blob> {
-  gl.render(scene, camera)
+  withoutLockTint(scene, () => gl.render(scene, camera))
   return new Promise((resolve, reject) => gl.domElement.toBlob(
     (blob) => (blob ? resolve(blob) : reject(new Error('Impossibile catturare l’immagine della scena'))),
     mimeType,

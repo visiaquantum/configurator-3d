@@ -60,6 +60,8 @@ ${themeStyles}
 .cfg-confirm-attachment { width: 100%; margin-top: 14px; }
 .cfg-point-list button[aria-pressed=true] { border-color: var(--cfg-accent); background: var(--cfg-accent-soft); }
 .cfg-snap-step small { display: block; color: var(--cfg-text-muted); font-size: 11px; margin-top: 8px; }
+.cfg-variants { margin-bottom: 14px; }
+.cfg-variants .cfg-property-label:first-child { margin-top: 0; }
 .cfg-body-cut { border: 1px solid var(--cfg-warning-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
 .cfg-body-cut[data-state=cut] { border-color: var(--cfg-line); }
 .cfg-body-cut b { display: block; font-size: 12px; color: var(--cfg-warning); }

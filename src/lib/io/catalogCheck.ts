@@ -61,6 +61,7 @@ export type CatalogCheckCode =
   | 'sample-invalid'
   | 'sample-connections'
   | 'sheet-overlap'
+  | 'variant-mismatch'
   | 'review-pending'
 
 export interface CatalogCheckIssue {
@@ -124,6 +125,7 @@ const ACTIONS: Record<CatalogCheckCode, string> = {
   'sample-invalid': 'Correggere il manifest o i GLB finché l’assieme campione è valido.',
   'sample-connections': 'Verificare connettori e posizioni: l’assieme campione non forma gli agganci attesi.',
   'sheet-overlap': 'Il pezzo appeso supera la lamiera del fianco: spostare il marker sulla faccia della staffa.',
+  'variant-mismatch': 'Allineare la variante al prodotto base (stessi connettori, marker nella stessa posizione) o accettare che cambiando variante l’aggancio venga rilasciato.',
   'review-pending': 'Far confermare al cliente le regole di aggancio del prodotto e registrarlo in review.',
 }
 
@@ -435,6 +437,33 @@ export function checkCatalog(input: CatalogCheckInput): CatalogCheckReport {
     }
   }
 
+  // Variants: an item changes variant in place, so each connector of the
+  // base must exist on the variant with its points where the base has them.
+  for (const variant of manifest.products) {
+    const base = variant.variantOf ? definitionFor(manifest, variant.variantOf) : undefined
+    const mine = own(prepared, variant.catalogId)
+    const theirs = base && own(prepared, base.catalogId)
+    if (!base || !mine || !theirs) continue
+    const where = { file: assets.get(variant.catalogId)?.file, product: variant.catalogId }
+    // Back in the GLB frame, which the two files share.
+    const inModel = (asset: PreparedProductAsset, point: ItemSnapPoint) => point.position.map((value, axis) => value - asset.offset[axis])
+    for (const connector of base.connectors) {
+      const twin = variant.connectors.find((entry) => entry.id === connector.id)
+      if (!twin) {
+        issues.push(issue('warning', 'variant-mismatch', `La variante non ha il connettore ${connector.id} di ${base.catalogId}: cambiando variante i suoi agganci vengono rilasciati`, { ...where, point: connector.id }))
+        continue
+      }
+      const targets = mine.metadata.snaps.filter((point) => connectorForSnap(variant, point) === twin)
+      for (const point of theirs.metadata.snaps.filter((entry) => connectorForSnap(base, entry) === connector)) {
+        const from = inModel(theirs, point)
+        const distance = Math.min(...targets.map((target) => Math.hypot(...inModel(mine, target).map((value, axis) => value - from[axis]))))
+        if (distance > 0.001) {
+          issues.push(issue('warning', 'variant-mismatch', `Il punto ${point.id} di ${base.catalogId} ${Number.isFinite(distance) ? `è a ${mm(distance)} dal punto corrispondente della variante` : 'non ha un punto corrispondente nella variante'}`, { ...where, point: point.id }))
+        }
+      }
+    }
+  }
+
   for (const product of manifest.products) {
     for (const connector of product.connectors) {
       for (const reference of connector.compatibleWith ?? []) {
@@ -442,6 +471,11 @@ export function checkCatalog(input: CatalogCheckInput): CatalogCheckReport {
           issues.push(issue('error', 'reference-unknown', `${connector.id} accetta «${reference}», che non è un connettore né un tipo di punto`, { product: product.catalogId, point: connector.id }))
         }
       }
+    }
+    // The mirrored twin hangs by one of the product's own connectors.
+    const twin = product.oppositeTwin?.connector
+    if (twin && !product.connectors.some((connector) => connector.id === twin)) {
+      issues.push(issue('error', 'reference-unknown', `oppositeTwin nomina «${twin}», che non è un connettore del prodotto`, { product: product.catalogId, point: twin }))
     }
   }
 

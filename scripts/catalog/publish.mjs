@@ -43,7 +43,8 @@ async function setCurrent(out, revision, report) {
 }
 
 export async function publishCatalog({ models = 'public/models', manifest = 'catalog/manifest.json', out = 'public/catalog', previews = true, log = console.log } = {}) {
-  const { report, index: checkedIndex, manifest: parsed, scan } = await runCatalogCheck({ models, manifest })
+  // The manifest is published as written: the client resolves variants when it parses it.
+  const { report, index: checkedIndex, source: parsed, scan } = await runCatalogCheck({ models, manifest })
   log(formatCatalogReport({ thresholds: {}, ...report }))
   if (report.blocking) return { published: false, report }
   const revision = checkedIndex.revision

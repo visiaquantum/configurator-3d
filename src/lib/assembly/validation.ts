@@ -169,7 +169,8 @@ export function validateConfiguration(
   }
 
   for (const item of project.items) {
-    if (manifest && !definitionFor(manifest, item.catalogId)) issues.push(validationIssue('error', 'unknown-product', 'not-in-manifest', [item.id], { catalogId: item.catalogId }))
+    // A generated object is described by its recipe, not by the manifest.
+    if (manifest && !definitionFor(manifest, item.catalogId) && !own(catalog, item.catalogId)?.shape) issues.push(validationIssue('error', 'unknown-product', 'not-in-manifest', [item.id], { catalogId: item.catalogId }))
     for (const constraint of item.constraints ?? []) {
       if (constraint.type === 'mirrorPair' && byId.has(constraint.target)) {
         const partner = byId.get(constraint.target)!

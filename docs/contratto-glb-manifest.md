@@ -116,6 +116,8 @@ disponibile l'utente lo vede e decide (§ 6 di [gestione-catalogo.md](gestione-c
 | `bays[]` | m | campate (distanze della coppia) in cui il pezzo entra; assente = qualsiasi |
 | `anchorPoints[]` | id di punti | punti di base con cui il prodotto si ancora al veicolo (§ 3.5); oggi solo i fianchi |
 | `anchorOffset` | m, frame scena | `{ "x": 0, "z": 0 }`: il prodotto può stare a distanza dall'ancoraggio del veicolo a cui è agganciato (§ 3.5); oggi solo i fianchi |
+| `oppositeTwin` | id di connettore | `{ "connector": "rail-face" }`: il prodotto sta in coppia affacciata sul suo supporto e se ne può creare il gemello specchiato sul lato opposto (§ 3.6); oggi solo la traversa `XHA40100` |
+| `variantOf`, `variantLabel` | id di prodotto, testo | il prodotto è una variante di un altro (§ 3.7): `variantOf` nomina il prodotto base, `variantLabel` il nome della variante («Con bombolette»; sul base, il suo: «Vuoto») |
 | `directions` | frame GLB | direzione di aggancio di marker del GLB, per id o tipo |
 | `assetCorrections[]` | — | dati per un file preciso (§ 5) |
 | `review` | — | `confirmed`, `by`, `date`, `notes`: conferma del cliente delle regole meccaniche |
@@ -230,6 +232,92 @@ la traslazione e gli `extras` qui sopra; quello a X = 0.36, dove manca, il
 nome `SNAP_TERRA-8` che ha negli altri file (si legge `terra-1`, coincide con
 `stack-bottom` e non è un punto di base). Va rifatto a ogni riesportazione,
 finché il CAD non dà ai due marker nomi stabili.
+
+### 3.6 Gemello specchiato sul lato opposto
+
+```json
+"oppositeTwin": { "connector": "rail-face" }
+```
+
+Regola dei prodotti che stanno in coppia affacciata sullo stesso supporto:
+oggi la traversa `XHA40100`, una sui fori anteriori interni del fianco e una
+sui posteriori, con le ali rivolte l'una verso l'altra (come nel `KIT01`).
+
+**`connector`** è l'id del connettore del prodotto con cui è appeso al
+supporto; deve esistere tra i suoi `connectors`, altrimenti il controllo
+segnala `reference-unknown`. Quando il prodotto è agganciato con quel
+connettore, l'Inspector offre «Crea specchiato sul lato opposto»:
+
+- il foro di destinazione è quello dello stesso supporto che **guarda in
+  direzione opposta** al foro in uso, dritto di fronte (entro 5 mm), tra i
+  punti che il connettore può occupare per `compatibleWith`. Sui fianchi:
+  da `front-N` a `back-N` e viceversa, stessa altezza;
+- il gemello è lo stesso prodotto con `mirrored` invertito (specchiato lungo
+  X del GLB), agganciato a quel foro con le stesse regole di ogni aggancio:
+  capacità del foro, campate, collisioni;
+- non nasce se il prodotto non è ancora agganciato, se di fronte non c'è un
+  foro, se il foro è occupato o se il gemello urterebbe un altro pezzo: il
+  pulsante resta spento e dice perché;
+- creato, è un componente come gli altri: un solo annulla lo toglie, e non
+  resta legato al primo (si sposta, si sgancia e si elimina da solo).
+
+Perché il gemello possa agganciarsi, il connettore del supporto sul lato
+opposto deve accettare quello del prodotto: per la traversa, `side-back-hole`
+dei fianchi elenca `rail-face` e viceversa. La traversa non specchiata non
+entra sui fori posteriori dello stesso fianco: ruotata di 180° sporgerebbe
+fuori dalla coppia e urta il fianco.
+
+### 3.7 Varianti di un prodotto
+
+Una variante è lo stesso prodotto in un altro stato: carico di ciò che porta
+(il portabombolette `PTBM-31` con le bombolette), aperto, con un accessorio
+montato. Ha un GLB suo, quindi un ingombro suo, ed è una voce del catalogo a
+tutti gli effetti (`catalogId`, `code` = nome del file); `variantOf` la lega al
+prodotto base:
+
+```json
+{ "catalogId": "ptbm31", "code": "PTBM-31", "label": "PTBM-31", "variantLabel": "Vuoto", "connectors": [ … ] },
+{ "catalogId": "ptbm311", "code": "PTBM-31-1", "variantOf": "ptbm31", "variantLabel": "Con bombolette",
+  "description": "PTBM-31 con le bombolette inserite…", "colliders": [ … ] }
+```
+
+**Eredità.** La variante prende dal base ciò che non dichiara: `connectors`,
+`description`, `category`, `instructions`, `points`, `holeColumns`,
+`sideHoleSnaps`, `snapRepeats`, `mirrorPair`, `bays`, `anchorPoints`,
+`anchorOffset`, `oppositeTwin`, `directions`, `review`. Un campo dichiarato
+sostituisce per intero quello del base (i `connectors` non si fondono). La
+`label` è, se assente, «label del base · `variantLabel`». La **distinta**
+(`bom`) è quella del base: la variante è lo stesso articolo a preventivo, e
+due varianti dello stesso prodotto fanno una riga sola; dichiarare `bom` sulla
+variante solo se è un articolo diverso. **Non** si ereditano `colliders` e
+`assetCorrections`, che descrivono un file preciso: una variante senza
+`colliders` urta con il parallelepipedo del suo corpo. Li risolve
+`parseAssemblyManifest`: il resto della libreria legge definizioni complete; il
+manifest pubblicato resta quello scritto.
+
+**Vincoli.** Il base non è a sua volta una variante; `variantOf` nomina un
+prodotto esistente (altrimenti il manifest è rifiutato). Solo una variante può
+omettere `connectors`.
+
+**GLB.** Stesso modello del base con i corpi in più: stessa origine, stessi
+assi, marker nella stessa posizione. Se una riesportazione rinomina un marker
+(`SNAP_FRONTALE` → `SNAP_FRONTALE_EST`), la variante ridichiara il connettore
+con lo **stesso `id`** e il nuovo `snapKind`/`snapId`. I `colliders` della
+variante sono nel frame collider del **suo** GLB (origine al centro del suo
+corpo, che con il carico si sposta): il corpo del base va riportato con il
+centro corretto, più un volume per il carico. Il controllo segnala
+(`variant-mismatch`, avviso) un connettore del base che la variante non ha e
+un punto che non sta dove sta nel base, a meno di 1 mm.
+
+**Nell'editor.** Il componente cambia variante sul posto (Ispettore →
+«Variante»; `setItemVariant`, `variantPreview`): cambia il `catalogId`, il
+punto con cui è appeso resta dov'è, gli agganci passano al punto con lo stesso
+id o, se manca, a quello dello stesso connettore; un aggancio senza punto
+corrispondente viene rilasciato. In una coppia specchiata cambia anche il
+gemello. Un componente bloccato non cambia variante. Il cambio non è rifiutato
+se l'ingombro maggiore urta qualcosa: lo dice la validazione, ed è lo scopo
+della variante. Nei progetti salvati non c'è alcun campo nuovo: la variante è
+il `catalogId` del componente.
 
 ## 4. Coordinate e precedenze (T10)
 

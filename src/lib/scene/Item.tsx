@@ -148,12 +148,13 @@ export const Item = memo(function Item({ item, asset, anchors }: Props) {
     [mirrored, item.catalogId, catalogRules],
   )
 
-  // Tint the item when it is a candidate attachment target, or red when it
-  // collides with another item or clips the enclosure.
+  // Tint the item when it is a candidate attachment target, red when it
+  // collides with another item or clips the enclosure, blue when it is locked
+  // in place: a locked part reads as such without being selected.
   useLayoutEffect(() => {
     if (!originalColorsByClone.has(cloned)) originalColorsByClone.set(cloned, new Map())
-    applyItemTint(cloned, originalColorsByClone.get(cloned)!, isAttachmentTarget ? 'attachment-target' : isOverlapping ? 'collision' : null)
-  }, [cloned, isOverlapping, isAttachmentTarget])
+    applyItemTint(cloned, originalColorsByClone.get(cloned)!, isAttachmentTarget ? 'attachment-target' : isOverlapping ? 'collision' : isLocked ? 'locked' : null)
+  }, [cloned, isOverlapping, isAttachmentTarget, isLocked])
 
   // A confirmed cut (wheel arch) is not drawn: the materials discard what lies
   // under the arch's shape, in the item's frame. That frame follows the group

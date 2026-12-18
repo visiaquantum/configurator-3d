@@ -941,6 +941,29 @@ test('GLB export shares one material per live material and drops editor bookkeep
   } finally { restoreFileReader() }
 })
 
+test('locked parts are drawn in their own colour, and captured images leave it out', async () => {
+  const { MeshStandardMaterial } = await import('three')
+  const { applyItemTint, withoutLockTint } = await import('../src/lib/scene/itemMaterials.ts')
+  const material = new MeshStandardMaterial({ color: 0x808040 })
+  const root = new Group()
+  for (let i = 0; i < 2; i++) root.add(new Mesh(new BoxGeometry(), material))
+  const originals = new Map()
+  applyItemTint(root, originals, 'locked')
+  const locked = material.color.getHex()
+  assert.notEqual(locked, 0x808040)
+  let captured
+  withoutLockTint(root, () => { captured = material.color.getHex() })
+  assert.equal(captured, 0x808040)
+  assert.equal(material.color.getHex(), locked)
+  // A collision is a finding, not an editing aid: it stays in the image.
+  applyItemTint(root, originals, 'collision')
+  const collision = material.color.getHex()
+  withoutLockTint(root, () => { captured = material.color.getHex() })
+  assert.equal(captured, collision)
+  applyItemTint(root, originals, null)
+  assert.equal(material.color.getHex(), 0x808040)
+})
+
 test('BOM lines keep different parts apart even when their codes coincide', () => {
   const bomManifest = parseAssemblyManifest({ version: 1, products: [
     { catalogId: 'part', connectors: [], bom: { code: 'P-1', label: 'Montante' } },

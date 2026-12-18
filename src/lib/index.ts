@@ -34,6 +34,10 @@ export type { ProductCompatibility, ProductIncompatibility } from './assembly/co
 export { pairSpacingOptions } from './assembly/pairSpacing'
 export type { PairSpacingOption } from './assembly/pairSpacing'
 export { setAnchorOffset, setMirrorPairDistance } from './scene/commands'
+export { createOppositeTwin, oppositeTwinPlan } from './scene/oppositeTwin'
+export type { OppositeTwinPlan } from './scene/oppositeTwin'
+export { setItemVariant, variantPreview, variantFamily, variantBaseId, variantName } from './scene/variants'
+export type { VariantChange, VariantPreview } from './scene/variants'
 export { anchorOffsetRule } from './scene/itemMovement'
 export { ConfiguratorStoreProvider } from './state/ConfiguratorStoreProvider'
 export { configurationStatus, validationForState } from './state/readiness'
@@ -69,6 +73,10 @@ export {
   CATALOG_SCHEMA_VERSION,
 } from './io/catalog'
 export type { CatalogIssue } from './io/catalog'
+/** Objects made of primitives (a recipe a language model can write): validate one, then `addItem(shapeCatalogItem(recipe))`. */
+export { ShapeRecipeSchema, ShapeRecipeError, parseShapeRecipe, SHAPE_ID_PREFIX, SHAPE_LIMITS } from './io/shape'
+export type { ShapeRecipe, ShapePart } from './io/shape'
+export { shapeCatalogItem, shapeToGLB } from './io/shapeAsset'
 export {
   assemblyGroup,
   assemblyPosePatches,
@@ -169,6 +177,7 @@ export type {
   ItemConstraint,
   SnapToAnchorConstraint,
   AnchorOffsetRule,
+  OppositeTwinRule,
   SnapToItemConstraint,
   LockAxisConstraint,
   MirrorPairConstraint,

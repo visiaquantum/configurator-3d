@@ -8,8 +8,11 @@ import { buildIndex, parseArgs, revisionId, scanCatalogFolder } from './tools.mj
 /** Check a folder and a manifest file; a manifest that does not parse is a blocking finding too. */
 export async function runCatalogCheck({ models = 'public/models', manifest: manifestPath = 'catalog/manifest.json' } = {}) {
   let manifest
+  let source
   try {
-    manifest = parseAssemblyManifest(await readFile(manifestPath, 'utf8'))
+    const text = await readFile(manifestPath, 'utf8')
+    manifest = parseAssemblyManifest(text)
+    source = JSON.parse(text)
   } catch (error) {
     const issues = error instanceof AssemblyManifestError ? error.issues : [{ path: '$', message: error.message }]
     return {
@@ -24,7 +27,8 @@ export async function runCatalogCheck({ models = 'public/models', manifest: mani
   const revision = revisionId(manifest, scan.assets)
   const index = buildIndex(revision, scan.assets, (asset) => asset.file)
   const report = checkCatalog({ index, manifest: { ...manifest, revision }, models: scan.models })
-  return { report, index, manifest: { ...manifest, revision }, scan }
+  // `manifest` is the parsed one, variants resolved; `source` the file as written, which is what gets published.
+  return { report, index, manifest: { ...manifest, revision }, source: { ...source, revision }, scan }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

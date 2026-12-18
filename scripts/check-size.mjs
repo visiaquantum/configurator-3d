@@ -26,7 +26,15 @@ import { gzipSync } from 'node:zlib'
 // one row of holes (50 mm) at a time, with its inspector buttons (0.5 kB).
 // 93 → 94 kB: search over the lists of a guided operation (points, target
 // components, products to add), 484 points on a side panel (0.9 kB).
-const BUDGET_KB = 94
+// 94 → 95 kB: mirrored twin of a part on the opposite face of its support
+// (`oppositeTwin` manifest rule, its plan and the inspector button, 1.0 kB).
+// 95 → 97 kB: product variants (`variantOf` in the manifest with its
+// inheritance, the change of variant in place with its joints, the inspector
+// section and the catalogue check, about 2 kB).
+// 97 → 100 kB: objects made of primitives (`shapeCatalogItem`): the recipe
+// schema, the geometry of each primitive with the body of revolution, the
+// GLB writer and the recipes a project saves and reopens with (2.8 kB).
+const BUDGET_KB = 100
 const bundle = new URL('../dist/configurator-3d.js', import.meta.url)
 const size = gzipSync(await readFile(bundle)).length / 1024
 console.log(`dist/configurator-3d.js: ${size.toFixed(1)} kB gzip (budget ${BUDGET_KB} kB)`)

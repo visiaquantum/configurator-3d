@@ -56,6 +56,36 @@ html, body, #root {
 .app-category summary { cursor: pointer; color: var(--cfg-text-secondary); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .65px; padding: 0 0 10px; user-select: none; }
 .app-category summary > span { float: right; color: var(--cfg-text-subtle); font-size: 11px; }
 .app-product-list { display: grid; gap: 8px; }
+.app-shell kbd { padding: 1px 5px; border: 1px solid var(--cfg-line); border-radius: 4px; background: var(--cfg-surface-muted); color: var(--cfg-text-muted); font: 500 10px Inter, system-ui, sans-serif; white-space: nowrap; }
+.app-assistant-open { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 9px 11px; border: 1px dashed var(--cfg-accent-line); border-radius: 6px; background: var(--cfg-accent-soft); color: var(--cfg-accent); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.app-assistant-open kbd { margin-left: auto; }
+.app-assistant-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; align-items: flex-start; padding: 11vh 16px 16px; background: #0f172a59; }
+.app-assistant { display: flex; flex-direction: column; width: min(660px, 100%); max-height: 76vh; border: 1px solid var(--cfg-line); border-radius: 12px; background: var(--cfg-surface); color: var(--cfg-text); box-shadow: 0 24px 60px #0f172a47; overflow: hidden; }
+.app-assistant-input { display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 12px 16px; color: var(--cfg-text-muted); }
+.app-assistant-input > svg { margin-top: 7px; }
+.app-assistant-input textarea { flex: 1; min-width: 0; min-height: 32px; max-height: 140px; field-sizing: content; resize: none; border: 0; outline: 0; padding: 5px 0; background: transparent; color: var(--cfg-text); font: 15px/1.45 Inter, system-ui, sans-serif; }
+.app-assistant-input textarea::placeholder { color: var(--cfg-text-subtle); }
+.app-assistant-input button { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 1px solid var(--cfg-line); border-radius: 6px; background: var(--cfg-surface); color: var(--cfg-text-secondary); cursor: pointer; }
+.app-assistant-input .app-assistant-send { border-color: var(--cfg-brand); background: var(--cfg-brand); color: var(--cfg-on-primary); }
+.app-assistant-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 16px 12px; list-style: none; }
+.app-assistant-files li { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 9px; border: 1px solid var(--cfg-line); border-radius: 14px; background: var(--cfg-surface-muted); color: var(--cfg-text-secondary); font-size: 11px; overflow-wrap: anywhere; }
+.app-assistant-files small { color: var(--cfg-text-subtle); white-space: nowrap; }
+.app-assistant-files button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.app-assistant-notice { margin: 0; padding: 0 16px 12px; color: var(--cfg-error); font-size: 11px; line-height: 1.5; }
+.app-assistant-thread { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 14px 16px; border-top: 1px solid var(--cfg-line); scrollbar-width: thin; scrollbar-color: var(--cfg-scrollbar) transparent; }
+.app-assistant-turn { align-self: flex-start; max-width: 88%; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.app-assistant-turn p { margin: 0; white-space: pre-wrap; }
+.app-assistant-turn.user { align-self: flex-end; padding: 8px 12px; border-radius: 12px 12px 3px 12px; background: var(--cfg-accent-soft); }
+.app-assistant-turn.user small { display: block; margin-top: 4px; color: var(--cfg-text-muted); font-size: 10px; }
+.app-assistant-turn.error { color: var(--cfg-error); }
+.app-assistant-turn.pending { color: var(--cfg-text-muted); font-style: italic; }
+.app-assistant-shape { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px; border: 1px solid var(--cfg-line); border-radius: 8px; }
+.app-assistant-shape button { display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 8px 11px; border: 1px solid var(--cfg-brand); border-radius: 6px; background: var(--cfg-brand); color: var(--cfg-on-primary); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.app-assistant-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid var(--cfg-line); color: var(--cfg-text-muted); font-size: 11px; }
+.app-assistant-suggestions button { padding: 6px 10px; border: 1px solid var(--cfg-line); border-radius: 14px; background: var(--cfg-surface); color: var(--cfg-text-secondary); font: 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.app-assistant-suggestions button:hover { border-color: var(--cfg-accent-line); color: var(--cfg-text); }
+.app-assistant-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 16px; border-top: 1px solid var(--cfg-line); background: var(--cfg-surface-muted); color: var(--cfg-text-subtle); font-size: 10px; line-height: 1.7; }
+.app-assistant-footer button { flex-shrink: 0; padding: 5px 9px; border: 1px solid var(--cfg-line); border-radius: 6px; background: var(--cfg-surface); color: var(--cfg-text-secondary); font: 11px Inter, system-ui, sans-serif; cursor: pointer; }
 .app-product-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; text-align: left; border: 1px solid var(--cfg-line); border-radius: 8px; background: var(--cfg-surface); color: var(--cfg-text); cursor: pointer; transition: border-color .16s, background .16s, box-shadow .16s; }
 .app-product-card:not(:disabled):hover { background: var(--cfg-surface-hover); border-color: var(--cfg-accent-line); box-shadow: 0 2px 6px var(--cfg-shadow); }
 .app-product-graphic { width: 68px; height: 62px; flex-shrink: 0; display: grid; place-items: center; background: #f3f5f8; border-radius: 5px; overflow: hidden; }

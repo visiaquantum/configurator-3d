@@ -16,8 +16,9 @@ export function configurationStatus(state: ConfiguratorState) {
   if (!state.captureRefs || !state.enclosureBBox || state.project.items.some((item) =>
     !own(state.itemSizes, item.catalogId) || !Object.hasOwn(state.itemSnaps, item.catalogId) || !state.itemRegistry.has(item.id),
   )) return fail('Caricamento modelli 3D…')
+  // A generated object has no technical data to wait for: its recipe is all of it.
   const technical = !!state.assemblyManifest && state.project.items.every((item) =>
-    state.assemblyManifest?.products.some((product) => product.catalogId === item.catalogId),
+    own(state.catalog, item.catalogId)?.shape || state.assemblyManifest?.products.some((product) => product.catalogId === item.catalogId),
   )
   return { ready: true, technical, message: technical ? 'Dati tecnici caricati' : 'Validazione tecnica non disponibile' }
 }

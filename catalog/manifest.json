@@ -122,7 +122,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -395,7 +396,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -1548,7 +1550,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -1759,7 +1762,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -1970,7 +1974,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -2181,7 +2186,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -2392,7 +2398,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -2603,7 +2610,8 @@
           "id": "side-back-hole",
           "snapKind": "posteriore_int",
           "compatibleWith": [
-            "angle-end"
+            "angle-end",
+            "rail-face"
           ],
           "capacity": 1
         },
@@ -2936,10 +2944,14 @@
       "code": "XHA40100",
       "label": "XHA 40100",
       "category": "Orizzontali",
-      "description": "Traversa del KIT 01, lunga 1006 mm.",
+      "description": "Traversa del KIT 01, lunga 1006 mm, in coppia affacciata: una sui fori anteriori del fianco, una specchiata sui posteriori.",
+      "instructions": [
+        "Agganciare la traversa ai fori anteriori interni del fianco, alla quota voluta.",
+        "Dall’Inspector, «Crea specchiato sul lato opposto» aggiunge la traversa gemella sui fori posteriori alla stessa altezza, con l’ala rivolta verso la prima."
+      ],
       "assetCorrections": [
         {
-          "asset": "c3eeaf96ab6e6df9",
+          "asset": "d5f97c847c974934",
           "reason": "Marker numerati in ordine di lettura: una riesportazione li rinumera. Estremità dichiarate al centro delle facce di testa.",
           "points": [
             {
@@ -2989,11 +3001,15 @@
           "id": "rail-face",
           "snapKind": "frontale_est",
           "compatibleWith": [
-            "side-front-hole"
+            "side-front-hole",
+            "side-back-hole"
           ],
           "capacity": 1
         }
       ],
+      "oppositeTwin": {
+        "connector": "rail-face"
+      },
       "colliders": [
         {
           "id": "rail-body",
@@ -3015,13 +3031,14 @@
       },
       "review": {
         "confirmed": false,
-        "notes": "Il GLB del 9/12/2026 chiama il marker di facciata SNAP_FRONTALE_EST e lo porta sull’estremità a +Z: il connettore rail-face lo segue, ma resta compatibile con i fori anteriori interni del fianco come prima. Da confermare se la traversa va sui fori esterni."
+        "notes": "Il GLB del 14/12/2026 ha il marker di facciata SNAP_FRONTALE_EST sull’estremità a +Z e i marker SNAP_SUPERIORE_EST sull’ala (senza connettore). Il connettore rail-face va sui fori anteriori interni del fianco e, per la traversa gemella specchiata (regola oppositeTwin), sui fori posteriori interni: disposizione ripresa dal KIT 01, dove le due traverse stanno davanti e dietro affacciate. Da confermare con il cliente: aggancio ai fori posteriori, specchiatura e uso dei marker SNAP_SUPERIORE_EST."
       }
     },
     {
       "catalogId": "ptbm31",
       "code": "PTBM-31",
       "label": "PTBM-31",
+      "variantLabel": "Vuoto",
       "category": "Accessori",
       "description": "Accessorio 310 × 140 × 90 mm per montanti forati.",
       "connectors": [
@@ -3076,6 +3093,76 @@
       },
       "review": {
         "confirmed": false
+      }
+    },
+    {
+      "catalogId": "ptbm311",
+      "code": "PTBM-31-1",
+      "variantOf": "ptbm31",
+      "variantLabel": "Con bombolette",
+      "description": "PTBM-31 con le bombolette inserite: l’ingombro in uso sale a 310 × 200 × 90 mm.",
+      "connectors": [
+        {
+          "id": "accessory-face",
+          "snapKind": "frontale_est",
+          "compatibleWith": [
+            "side-lateral-ext"
+          ],
+          "capacity": 1,
+          "insertionDepth": 0.03,
+          "insertionAxis": [
+            0,
+            0,
+            -1
+          ],
+          "clearance": [
+            {
+              "id": "accessory-tab",
+              "center": [
+                0,
+                0,
+                0
+              ],
+              "size": [
+                0.06,
+                0.06,
+                0.06
+              ]
+            }
+          ]
+        }
+      ],
+      "colliders": [
+        {
+          "id": "accessory-body",
+          "center": [
+            0,
+            -0.02925,
+            0.00079
+          ],
+          "size": [
+            0.31,
+            0.14,
+            0.09
+          ]
+        },
+        {
+          "id": "accessory-load",
+          "center": [
+            0,
+            0.00075,
+            -0.00057
+          ],
+          "size": [
+            0.281,
+            0.197,
+            0.065
+          ]
+        }
+      ],
+      "review": {
+        "confirmed": false,
+        "notes": "Variante di PTBM-31 con quattro bombolette (Ø 65 × 197 mm): stesso prodotto a preventivo. Ingombri: il corpo del PTBM-31 (accessory-body, come nel prodotto base) e il blocco delle bombolette (accessory-load, 281 × 197 × 65 mm), riferiti al centro del corpo di questo GLB. Il GLB del 14/12/2026 chiama il marker SNAP_FRONTALE_EST: il connettore accessory-face lo segue."
       }
     },
     {

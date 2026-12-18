@@ -94,6 +94,8 @@ export interface SceneResources {
   bodyRelief: BodyRelief | null
   /** Load failures keyed by `enclosure`, `product:<catalogId>` or item id. */
   assetErrors: Record<string, string>
+  /** Products a command is about to place: the scene loads their data ahead (see `runScenePlan`). */
+  preloadProducts: string[]
   /** Live item groups of this configurator, for snap and overlap math. */
   itemRegistry: ItemRegistry
   /** Refs into the live renderer (set by SceneCaptureBridge inside Canvas). */
@@ -211,6 +213,11 @@ export interface ProjectCommands {
   exportProject: () => ProjectData | null
   undo: () => void
   redo: () => void
+  /**
+   * Make every commit since `mark` (the `project` and `past` read before a
+   * run of commands) one undo entry.
+   */
+  squashHistory: (mark: { project: ProjectData; past: ProjectData[] }) => void
   canUndo: () => boolean
   canRedo: () => boolean
 }
@@ -225,6 +232,7 @@ export interface ResourceActions {
   setItemRules: (catalogId: string, rules: ItemRule[]) => void
   setItemSnaps: (catalogId: string, snaps: ItemSnapPoint[]) => void
   setAssetError: (id: string, error: string | null) => void
+  setPreloadProducts: (catalogIds: string[]) => void
   setRuntimeAnchors: (anchors: Anchor[]) => void
   setEnclosureBBox: (b: EnclosureBBox | null) => void
   setInteriorBBox: (b: EnclosureBBox | null) => void

@@ -118,6 +118,20 @@ export interface CatalogItem {
   previewUrl?: string
   /** Content hash of the GLB this entry was built from. */
   assetHash?: string
+  /**
+   * Catalogue id of the product this one is a variant of: the same product in
+   * another state (loaded, open, …), with its own GLB and size. See
+   * `ProductAssemblyDefinition.variantOf`.
+   */
+  variantOf?: string
+  /** Name of this variant among its product's (`Con bombolette`); on the base product, its own (`Vuoto`). */
+  variantLabel?: string
+  /**
+   * The recipe this item's GLB was built from (`shapeCatalogItem`): an object
+   * made of primitives, not a catalogue product. A project that places it
+   * saves the recipe in `shapes`; it is in no manifest and joins nothing.
+   */
+  shape?: import('./io/shape').ShapeRecipe
 }
 
 /** The item rests on an enclosure anchor. */
@@ -150,6 +164,17 @@ export interface AnchorOffsetRule {
   x?: number
   y?: number
   z?: number
+}
+
+/**
+ * Manifest rule of a product that comes in facing pairs on its support (a
+ * cross rail at the front of a side panel and one at the back). Once the
+ * product hangs by `connector`, a mirrored twin can be created on the hole of
+ * the support that faces the one in use: same height, opposite direction.
+ */
+export interface OppositeTwinRule {
+  /** Id of this product's connector whose joint names the support and the hole in use. */
+  connector: string
 }
 
 /**
@@ -324,7 +349,21 @@ export interface ManifestReview {
 
 export interface ProductAssemblyDefinition {
   catalogId: string
+  /** In a manifest file a variant may leave them out: it then has its base product's. */
   connectors: ConnectorDefinition[]
+  /**
+   * Catalogue id of the product this one is a variant of: the same product in
+   * another state (loaded with what it carries, open, …), with its own GLB
+   * and so its own size. A variant inherits what it does not declare from its
+   * base (connectors, texts, points, hole columns, rules) and is quoted as
+   * the base (`bom`); `colliders` and `assetCorrections` are never inherited,
+   * they belong to one GLB. Its markers sit where the base's do, so an item
+   * changes variant in place and keeps its joints (`setItemVariant`). The
+   * base is not itself a variant. Resolved by `parseAssemblyManifest`.
+   */
+  variantOf?: string
+  /** Name among the variants of the product (`Con bombolette`); on the base product, its own (`Vuoto`). */
+  variantLabel?: string
   colliders?: ColliderBox[]
   bom?: { code?: string; label?: string }
   /** Product code, the GLB file name without extension. Default: the catalog id. */
@@ -351,6 +390,8 @@ export interface ProductAssemblyDefinition {
   anchorPoints?: string[]
   /** Distance from an enclosure anchor this product may be seated at. Omitted: on the anchor. */
   anchorOffset?: AnchorOffsetRule
+  /** The product can be doubled, mirrored, on the opposite face of the part it hangs on. */
+  oppositeTwin?: OppositeTwinRule
   /** Mating direction of GLB markers by id or kind, GLB frame. */
   directions?: Record<string, Vec3>
   assetCorrections?: AssetCorrection[]
@@ -559,6 +600,12 @@ export interface ProjectData {
   metadata?: ProjectMetadata
   /** Catalogue revision the product, point and connector ids refer to. */
   catalog?: ProjectCatalogRef
+  /**
+   * Recipes of the generated objects the items use, by `catalogId`. Written
+   * on export and registered in the catalogue on import; the project in the
+   * store does not carry them.
+   */
+  shapes?: import('./io/shape').ShapeRecipe[]
 }
 
 export type ConfiguratorTheme = 'light' | 'dark'

@@ -65,9 +65,17 @@ export function renderBothSides(root: Object3D) {
   })
 }
 
-export type ItemTint = 'attachment-target' | 'collision' | null
+export type ItemTint = 'attachment-target' | 'collision' | 'locked' | null
 
-const TINTS = { 'attachment-target': { color: new Color('#22c9ed'), amount: 0.45 }, collision: { color: new Color(0xff0000), amount: 0.6 } }
+const TINTS = {
+  'attachment-target': { color: new Color('#22c9ed'), amount: 0.45 },
+  collision: { color: new Color(0xff0000), amount: 0.6 },
+  locked: { color: new Color('#3f6fd8'), amount: 0.42 },
+}
+
+// Materials drawn in the locked colour, with their own colour. The locked look
+// is an editing aid: captured images leave it out (`withoutLockTint`).
+const lockTinted = new WeakMap<MeshStandardMaterial, Color>()
 
 /**
  * Lerp each material toward the tint colour instead of overwriting it, so
@@ -83,8 +91,33 @@ export function applyItemTint(root: Object3D, originals: Map<MeshStandardMateria
       const original = originals.get(m)!
       if (tint) m.color.copy(original).lerp(TINTS[tint].color, TINTS[tint].amount)
       else m.color.copy(original)
+      if (tint === 'locked') lockTinted.set(m, original)
+      else lockTinted.delete(m)
     }
   })
+}
+
+/**
+ * Run `render` with the locked parts in their own colours, then put the
+ * locked colour back: a screenshot or a quote image shows the products as
+ * they are, not the editor's lock marking.
+ */
+export function withoutLockTint(scene: Object3D, render: () => void) {
+  const shown = new Map<MeshStandardMaterial, Color>()
+  scene.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return
+    for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+      const original = m instanceof MeshStandardMaterial && !shown.has(m) ? lockTinted.get(m) : undefined
+      if (!original) continue
+      shown.set(m as MeshStandardMaterial, m.color.clone())
+      m.color.copy(original)
+    }
+  })
+  try {
+    render()
+  } finally {
+    shown.forEach((color, m) => m.color.copy(color))
+  }
 }
 
 /** Release the per-instance materials of a cloned item. */

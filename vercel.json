@@ -2,5 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build:demo",
-  "outputDirectory": "dist-demo"
+  "outputDirectory": "dist-demo",
+  "functions": {
+    "api/generate.ts": { "maxDuration": 120 }
+  }
 }

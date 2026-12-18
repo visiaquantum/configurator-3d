@@ -17,11 +17,13 @@ import type { LockState } from '../scene/commands'
 import { Icon } from './Icon'
 import { own } from '../util/record'
 import { snapStepPreview, stepItemSnap } from '../scene/snapStep'
+import { createOppositeTwin, oppositeTwinPlan } from '../scene/oppositeTwin'
 import { DistanceField } from './DistanceField'
 import { anchorAxisFields, formatCm } from './anchorDistance'
 import { handleShortcutKey } from '../state/shortcuts'
 import type { InspectorProps, PlacedItem } from '../types'
 import { bodyCutPlan, confirmBodyCut, crossesBody, removeBodyCut } from '../scene/bodyCut'
+import { setItemVariant, variantFamily, variantName, variantPreview } from '../scene/variants'
 
 /**
  * Properties and actions of the selection. Floating over the scene inside the
@@ -84,6 +86,8 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
   const editable = !hostReadOnly && !state.readOnly && !state.walkMode
   const series = editable ? seriesParts(state, [item.id]) : { error: 'Sola lettura' }
   const canAddHere = editable && canAddOnPoints(state, item.id)
+  // Products that come in facing pairs on their support (cross rails): the mirrored one on the other face.
+  const twin = oppositeTwinPlan(state, item.id)
 
   return (
     <section className="cfg-inspector" aria-label="Proprietà componente">
@@ -92,6 +96,7 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
         <button className="cfg-icon-button" onClick={() => select(null)} aria-label="Deseleziona componente"><Icon name="close" size={16} /></button>
       </div>
       <div className="cfg-inspector-body">
+        <VariantSection view={state} item={item} editable={editable} />
         <BodyCutSection key={item.id} view={state} item={item} editable={editable} />
         {(up || down) && <div className="cfg-snap-step">
           <span className="cfg-property-label">Scorri sui fori del fianco</span>
@@ -108,6 +113,11 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
             <button className="cfg-button" disabled={hostReadOnly || !forward?.valid} title={forward?.error ?? 'Sposta alla fila di fori verso il fronte del fianco'} onClick={() => stepItemSnap(storeApi, item.id, 1, 'across')}>Fronte →</button>
           </div>
           {(!back?.valid || !forward?.valid) && <small>{!back?.valid ? `Retro: ${back?.error ?? 'Non disponibile'}. ` : ''}{!forward?.valid ? `Fronte: ${forward?.error ?? 'Non disponibile'}` : ''}</small>}
+        </div>}
+        {twin && <div className="cfg-snap-step" style={{ marginBottom: 10 }}>
+          <span className="cfg-property-label">Lato opposto del fianco</span>
+          <button className="cfg-button" style={{ width: '100%' }} disabled={!editable || !twin.valid} title={twin.error ?? 'Crea lo stesso componente, specchiato, sui fori di fronte a questi, alla stessa altezza'} onClick={() => createOppositeTwin(storeApi, item.id)}><Icon name="copy" size={15} />Crea specchiato sul lato opposto</button>
+          {!twin.valid && <small>{twin.error}</small>}
         </div>}
         <button className="cfg-button cfg-primary" disabled={readOnly || !canAttach} onClick={() => beginAttachment(storeApi, item.id)} title={canAttach ? 'Scegli i punti di snap direttamente nella scena' : 'Nessun punto di snap disponibile'}><Icon name="link" size={16} />Aggancia nella scena<Icon name="arrow" size={15} /></button>
         {canAddHere && <AddOnHoleActions view={state} hostId={item.id} />}
@@ -146,6 +156,38 @@ function InspectorPanel({ readOnly: readOnlyProp }: { readOnly?: boolean }) {
       </div>
     </section>
   )
+}
+
+/**
+ * The variants of the product (empty, loaded with what it carries, …): the
+ * item changes to one in place and keeps its joints; what the larger body
+ * then touches is reported by validation.
+ */
+function VariantSection({ view, item, editable }: { view: AssemblyView; item: PlacedItem; editable: boolean }) {
+  const storeApi = useConfiguratorStoreApi()
+  const family = variantFamily(view.catalog, item.catalogId)
+  if (!family.length) return null
+  return <div className="cfg-variants">
+    <span className="cfg-property-label">Variante</span>
+    <div className="cfg-pair-options" role="group" aria-label="Variante del prodotto" style={{ marginTop: 0 }}>
+      {family.map((product) => {
+        const preview = variantPreview(view, item.id, product.id)
+        const failed = own(view.assetErrors, `preload:${product.id}`)
+        const size = own(view.itemSizes, product.id) ?? product.size?.map((value) => value * (product.scale ?? 1))
+        const note = failed ? `Modello non disponibile: ${failed}`
+          : preview.status === 'loading' ? 'Caricamento del modello…'
+            : preview.status === 'refused' ? preview.reason
+              : preview.status === 'ready' && preview.change.released > 0 ? `${product.description ?? product.label} · rilascia ${preview.change.released} ${preview.change.released === 1 ? 'aggancio' : 'agganci'}`
+                : product.description ?? product.label
+        return <button key={product.id} aria-pressed={preview.status === 'current'} title={note}
+          disabled={preview.status !== 'current' && (!editable || preview.status !== 'ready')}
+          onClick={() => setItemVariant(storeApi, item.id, product.id)}>
+          <span>{variantName(product)}</span>
+          {size && <span>{size.map((value) => Math.round(value * 1000)).join(' × ')} mm</span>}
+        </button>
+      })}
+    </div>
+  </div>
 }
 
 /**

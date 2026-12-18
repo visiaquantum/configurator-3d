@@ -44,6 +44,11 @@ finché non le ha confermate, `review.confirmed` resta `false` e il rapporto le
 elenca tra le conferme richieste. Un assieme campione in `samples` per ogni
 famiglia di montaggio nuova.
 
+Una **variante** di un prodotto (lo stesso articolo carico, aperto, …) è un GLB
+in più con una voce breve: `variantOf` con l'id del prodotto base,
+`variantLabel`, e solo ciò che cambia, di norma `description` e `colliders`
+(contratto § 3.7). Il resto lo eredita dal base, distinta compresa.
+
 ## 4. Leggere il rapporto
 
 Ogni riga ha gravità, codice, file o prodotto, punto e intervento richiesto:
@@ -57,7 +62,7 @@ ERRORI BLOCCANTI (1)
 | Gravità | Effetto | Esempi |
 | --- | --- | --- |
 | errore | la revisione **non** si pubblica | GLB illeggibile, codice duplicato, GLB senza manifest o manifest senza GLB, marker duplicato o malformato, connettore senza punto, riferimento sconosciuto, parametro non valido, assieme campione non valido, pezzo oltre la lamiera |
-| avviso | si pubblica, va risolto | marker numerati, marker fuori dalla superficie, direzione ambigua, ingombro sospetto, modello pesante, correzione per un file cambiato, veicolo senza vano o ancoraggi |
+| avviso | si pubblica, va risolto | marker numerati, marker fuori dalla superficie, direzione ambigua, ingombro sospetto, modello pesante, correzione per un file cambiato, veicolo senza vano o ancoraggi, variante con connettori o marker diversi dal prodotto base (`variant-mismatch`) |
 | conferma | si pubblica, va confermato dal cliente | regole di un prodotto o dati di un veicolo non confermati (`review`) |
 
 Soglie (`DEFAULT_CATALOG_THRESHOLDS`, modificabili per backend):

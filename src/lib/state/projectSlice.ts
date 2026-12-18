@@ -1,4 +1,6 @@
 import { parseProject } from '../io/serialize'
+import { shapeCatalogItem } from '../io/shapeAsset'
+import { own } from '../util/record'
 import { resolvePendingJoints } from '../assembly/resolveJoints'
 import { dedupeJoints, jointsOf, pendingJoints, toEditableProject, toPersistedProject, withJoints } from '../assembly/graph'
 import type { Joint } from '../assembly/graph'
@@ -106,8 +108,15 @@ export function createProjectSlice(set: SetState, get: GetState): ProjectState &
     future: [],
 
     setProject: (p) => {
+      // The recipes of generated objects become catalogue items; the project
+      // in the store only names them, like any product (`exportProject`).
+      const { shapes, ...loaded } = parseProject(p).project
+      if (shapes?.length) {
+        const ids = new Set(shapes.map((shape) => shape.id))
+        get().setCatalog([...Object.values(get().catalog).filter((item) => !ids.has(item.id)), ...shapes.map(shapeCatalogItem)])
+      }
       const state = get()
-      const project = resolvePendingJoints(toEditableProject(parseProject(p).project), state)!
+      const project = resolvePendingJoints(toEditableProject(loaded), state)!
       const previous = state.project?.enclosure
       const sameAsset = previous?.glbUrl === project.enclosure.glbUrl &&
         (previous?.scale ?? 1) === (project.enclosure.scale ?? 1) &&
@@ -205,12 +214,24 @@ export function createProjectSlice(set: SetState, get: GetState): ProjectState &
     }),
 
     exportProject: () => {
-      const project = get().project
-      return project ? structuredClone(toPersistedProject(project)) : null
+      const { project, catalog } = get()
+      if (!project) return null
+      // A saved project carries the recipe of each generated object it places.
+      const shapes = [...new Set(project.items.map((item) => item.catalogId))].flatMap((id) => own(catalog, id)?.shape ?? [])
+      return structuredClone({ ...toPersistedProject(project), ...(shapes.length ? { shapes } : {}) })
     },
 
     undo: () => stepHistory('undo'),
     redo: () => stepHistory('redo'),
+    squashHistory: (mark) => {
+      const s = get()
+      // Every commit replaces `past`: the same array means nothing was committed.
+      if (!s.project || s.past === mark.past || sameProject(s.project, mark.project)) {
+        if (s.past !== mark.past) set({ past: mark.past })
+        return
+      }
+      set({ past: [...mark.past, mark.project].slice(-HISTORY_LIMIT), future: [] })
+    },
     canUndo: () => get().past.length > 0,
     canRedo: () => get().future.length > 0,
   }

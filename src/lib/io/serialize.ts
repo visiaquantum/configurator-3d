@@ -83,7 +83,8 @@ function safeJsonParse(s: string): unknown {
 
 function collectReferenceWarnings(p: ProjectData, catalog?: CatalogItem[]): ProjectIssue[] {
   const warnings: ProjectIssue[] = []
-  const catalogIds = new Set(catalog?.map((c) => c.id) ?? [])
+  // A generated object brings its recipe along: it is in no catalogue.
+  const catalogIds = new Set([...catalog?.map((c) => c.id) ?? [], ...p.shapes?.map((shape) => shape.id) ?? []])
   const anchorIds = new Set(p.enclosure.anchors?.map((a) => a.id) ?? [])
 
   p.items.forEach((it, idx) => {

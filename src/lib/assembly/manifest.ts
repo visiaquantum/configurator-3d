@@ -76,7 +76,10 @@ const DoorSchema = z.discriminatedUnion('kind', [
 
 const ProductSchema = z.object({
   catalogId: z.string().min(1),
-  connectors: z.array(ConnectorSchema),
+  // A variant may leave them to its base product; see `resolveVariants`.
+  connectors: z.array(ConnectorSchema).optional(),
+  variantOf: z.string().min(1).optional(),
+  variantLabel: z.string().min(1).optional(),
   colliders: z.array(ColliderSchema).optional(),
   bom: z.object({ code: z.string().min(1).optional(), label: z.string().min(1).optional() }).optional(),
   code: z.string().min(1).optional(),
@@ -94,6 +97,7 @@ const ProductSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length, { message: 'Duplicate anchor point id' }).optional(),
   anchorOffset: z.object({ x: z.number().optional(), y: z.number().optional(), z: z.number().optional() }).strict()
     .refine((offset) => Object.values(offset).some((value) => value !== undefined), { message: 'anchorOffset lists at least one axis: x, y or z' }).optional(),
+  oppositeTwin: z.object({ connector: z.string().min(1) }).strict().optional(),
   directions: DirectionsSchema.optional(),
   assetCorrections: z.array(z.object({
     asset: Sha,
@@ -168,8 +172,16 @@ export const AssemblyManifestSchema = z.object({
     }
     if (codes.has(code)) ctx.addIssue({ code: 'custom', path: ['products', i, 'code'], message: 'Duplicate product code' })
     codes.add(code)
+    if (!product.connectors && !product.variantOf) ctx.addIssue({ code: 'custom', path: ['products', i, 'connectors'], message: 'A product lists its connectors (only a variant may inherit them)' })
+    if (product.variantOf) {
+      const base = manifest.products.find((candidate) => candidate.catalogId === product.variantOf)
+      const problem = product.variantOf === product.catalogId ? 'A product is not a variant of itself'
+        : !base ? `variantOf names ${product.variantOf}, which is not a product`
+          : base.variantOf ? `variantOf names ${product.variantOf}, itself a variant: name the base product` : null
+      if (problem) ctx.addIssue({ code: 'custom', path: ['products', i, 'variantOf'], message: problem })
+    }
     uniqueIds(ctx, product.connectors, ['products', i, 'connectors'], 'Duplicate connector id')
-    product.connectors.forEach((connector, c) => uniqueIds(ctx, connector.clearance, ['products', i, 'connectors', c, 'clearance'], 'Duplicate clearance id'))
+    product.connectors?.forEach((connector, c) => uniqueIds(ctx, connector.clearance, ['products', i, 'connectors', c, 'clearance'], 'Duplicate clearance id'))
     uniqueIds(ctx, product.colliders, ['products', i, 'colliders'], 'Duplicate collider id')
     uniqueIds(ctx, product.holeColumns, ['products', i, 'holeColumns'], 'Duplicate hole column id')
     uniqueIds(ctx, product.points, ['products', i, 'points'], 'Duplicate point id')
@@ -178,7 +190,45 @@ export const AssemblyManifestSchema = z.object({
   uniqueIds(ctx, manifest.enclosures, ['enclosures'], 'Duplicate enclosure id')
   uniqueIds(ctx, manifest.samples, ['samples'], 'Duplicate sample id')
   manifest.samples?.forEach((sample, s) => uniqueIds(ctx, sample.steps, ['samples', s, 'steps'], 'Duplicate step id'))
-})
+}).transform((manifest) => ({ ...manifest, products: resolveVariants(manifest.products) }))
+
+type ParsedProduct = z.infer<typeof ProductSchema>
+
+/** What a variant takes from its base product when it does not declare it. */
+const VARIANT_INHERITS = [
+  'connectors', 'category', 'description', 'instructions', 'points', 'holeColumns', 'sideHoleSnaps', 'snapRepeats',
+  'mirrorPair', 'bays', 'anchorPoints', 'anchorOffset', 'oppositeTwin', 'directions', 'review',
+] as const satisfies ReadonlyArray<keyof ParsedProduct>
+
+/**
+ * Give every variant what it leaves to its base product, so the rest of the
+ * library reads complete definitions. A variant is the base product in
+ * another state: the same connectors and rules unless it says otherwise, and
+ * the same line of the quote (`bom`). Its label defaults to the base's with
+ * its own variant name. Colliders and asset corrections describe one GLB and
+ * are never inherited: a variant without colliders collides by its body box.
+ * Resolving an already resolved manifest changes nothing.
+ */
+function resolveVariants(products: ParsedProduct[]): Array<ParsedProduct & { connectors: NonNullable<ParsedProduct['connectors']> }> {
+  const byId = new Map(products.map((product) => [product.catalogId, product]))
+  return products.map((product) => {
+    const base = product.variantOf ? byId.get(product.variantOf) : undefined
+    if (!base) return { ...product, connectors: product.connectors ?? [] }
+    const inherited = Object.fromEntries(VARIANT_INHERITS
+      .filter((key) => product[key] === undefined && base[key] !== undefined)
+      .map((key) => [key, base[key]]))
+    const baseLabel = base.label ?? base.bom?.label ?? base.code ?? base.catalogId
+    const bomCode = base.bom?.code ?? base.code ?? base.catalogId
+    const bomLabel = base.bom?.label ?? base.label
+    return {
+      ...inherited,
+      ...product,
+      connectors: product.connectors ?? base.connectors ?? [],
+      label: product.label ?? `${baseLabel} · ${product.variantLabel ?? product.code ?? product.catalogId}`,
+      bom: product.bom ?? { code: bomCode, ...(bomLabel ? { label: bomLabel } : {}) },
+    }
+  })
+}
 
 /**
  * Catalogue id of a product code or GLB file name: lower case, letters and

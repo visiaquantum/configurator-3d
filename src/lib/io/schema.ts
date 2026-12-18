@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ShapeRecipeSchema } from './shape'
 
 const Vec3Schema = z.tuple([z.number(), z.number(), z.number()])
 const EulerSchema = z.tuple([z.number(), z.number(), z.number()])
@@ -97,7 +98,14 @@ export const ProjectDataSchema = z.object({
   metadata: ProjectMetadataSchema.optional(),
   // Optional since v1: older files simply name no revision.
   catalog: z.object({ revision: z.string().min(1), enclosureId: z.string().min(1).optional() }).optional(),
+  // Optional since v1: a file without generated objects reads as before.
+  shapes: z.array(ShapeRecipeSchema).optional(),
 }).superRefine((project, ctx) => {
+  const shapes = new Set<string>()
+  project.shapes?.forEach((shape, index) => {
+    if (shapes.has(shape.id)) ctx.addIssue({ code: 'custom', path: ['shapes', index, 'id'], message: 'Duplicate shape id' })
+    shapes.add(shape.id)
+  })
   const ids = new Set<string>()
   project.items.forEach((item, index) => {
     if (ids.has(item.id)) ctx.addIssue({ code: 'custom', path: ['items', index, 'id'], message: 'Duplicate item id' })

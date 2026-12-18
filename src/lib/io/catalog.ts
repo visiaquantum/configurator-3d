@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { CatalogItem } from '../types'
 import { SnapRepeatsSchema } from './snapRepeats'
+import { ShapeRecipeSchema } from './shape'
 
 export const CATALOG_SCHEMA_VERSION = 1
 
@@ -52,6 +53,9 @@ const CatalogItemSchema = z.object({
   instructions: z.array(z.string().min(1)).optional(),
   previewUrl: z.string().min(1).optional(),
   assetHash: z.string().min(1).optional(),
+  variantOf: z.string().min(1).optional(),
+  variantLabel: z.string().min(1).optional(),
+  shape: ShapeRecipeSchema.optional(),
 })
 
 const CatalogMetadataSchema = z

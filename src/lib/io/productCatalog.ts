@@ -245,6 +245,8 @@ export function catalogItemFor(definition: ProductAssemblyDefinition, asset: Cat
     replaceSnapKinds: resolved.replaceKinds,
     ...(Object.keys(resolved.directions).length ? { snapDirections: resolved.directions } : {}),
     ...(definition.mirrorPair ? { mirrorPair: definition.mirrorPair } : {}),
+    ...(definition.variantOf ? { variantOf: definition.variantOf } : {}),
+    ...(definition.variantLabel ? { variantLabel: definition.variantLabel } : {}),
   }
   return { item, issues: resolved.issues }
 }
