@@ -19,11 +19,20 @@ import type { ScenePlan } from '../src/lib/io/scenePlan.js'
  *   OPENAI_API_KEY   required
  *   OPENAI_MODEL     required, the id of the chat model to use
  *   OPENAI_BASE_URL  optional, default https://api.openai.com/v1
+ *   AI_ENABLED       optional, `false` (or `0`, `off`, `no`) turns the AI
+ *                    features off: this endpoint answers 404 without calling
+ *                    the provider, and the demo build hides the assistant
  */
 export interface ShapeGeneratorEnv {
   OPENAI_API_KEY?: string
   OPENAI_MODEL?: string
   OPENAI_BASE_URL?: string
+  AI_ENABLED?: string
+}
+
+/** Whether the AI features are on for this deployment: on unless `AI_ENABLED` says otherwise. */
+export function isAiEnabled(env: Pick<ShapeGeneratorEnv, 'AI_ENABLED'>): boolean {
+  return !/^(false|0|off|no)$/i.test(env.AI_ENABLED?.trim() ?? '')
 }
 
 /** Bounds of one request; the page applies the same before sending. */
@@ -169,7 +178,7 @@ A step is an object with every field present, the ones it does not use null. "re
 - add: ref, product. Places one product, free in the scene. To place the object you model in this same answer use product "${OWN_SHAPE}".
 - anchor: item, anchor. Seats the part on an anchor of the vehicle. A support (a product with "anchorable") is turned by the configurator so that its front looks into the vehicle; leave point null. distanceX and distanceZ: metres from the anchor along X and Z, only when the user asks for a distance.
 - mirror: item, distance, ref. Creates the mirrored twin of a support (a product with "mirrorPair") at that spacing in metres: the pair that other parts hang between. ref names the twin. On a part that already has a twin it changes the spacing. The spacing must be one of "pairDistances"; a product that hangs between a pair needs the spacing listed in its "bays".
-- fill: host, product. Hangs as many pieces of the product as fit on the holes of host, one above the other from the bottom (from: "top" to start from the top); count limits how many. It leaves out the holes that are taken, that would collide or that lie over a wheel arch.
+- fill: host, product. Hangs as many pieces of the product as fit on the holes of host, one above the other from the bottom (from: "top" to start from the top); count limits how many. The pieces stay within the height of host; it leaves out the holes that are taken, that would collide or that lie over a wheel arch.
 - hang: host, product, hole, ref. Hangs one piece on a hole of host; hole counts from the bottom, 1 is the lowest hole that takes the product.
 - attach: item, point, target, targetPoint. Joins two parts already in the scene by the ids of their points (a support stacked on another: "stack-bottom" on "stack-top").
 - rotate: item, degrees. Quarter turns about the vertical. Rarely needed: anchor and hang orient the parts themselves.
@@ -432,6 +441,7 @@ export interface GenerateResponse {
 /** `POST { messages, context? }` → `{ reply, actions?, recipe? }`, or `{ error }` with the HTTP status to answer with. */
 export async function handleGenerate(request: GenerateRequest, env: ShapeGeneratorEnv, fetchImpl: typeof fetch = fetch): Promise<GenerateResponse> {
   const fail = (status: number, error: string): GenerateResponse => ({ status, body: { error } })
+  if (!isAiEnabled(env)) return fail(404, 'Funzionalità IA disattivate.')
   if (request.method !== 'POST') return fail(405, 'Metodo non consentito.')
   // The key is spent by whoever reaches this endpoint: at least refuse other sites' pages.
   if (request.origin && request.host) {

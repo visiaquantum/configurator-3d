@@ -303,10 +303,14 @@ function holesFor(state: ConfiguratorState, host: PlacedItem, product: CatalogIt
 
 type Placed = { ok: true; id: string; warning?: string } | { ok: false; reason: string; message: string }
 
+/** A part may pass the end of its support by this much and still count as within it. */
+const WITHIN_HOST = 0.002
+
 /**
  * One new `product` on a point of `host`, seated as «add on a hole» seats it;
  * refused on a wheel arch and, with `inside`, where it would reach out of the
- * enclosure (a single part may: the interface warns and allows it).
+ * enclosure or past the top or the bottom of its support (a single part may:
+ * the interface warns and allows it).
  */
 async function placeOn(run: Run, host: PlacedItem, product: CatalogItem, pointId: string, inside = false): Promise<Placed> {
   const state = live(run)
@@ -318,6 +322,11 @@ async function placeOn(run: Run, host: PlacedItem, product: CatalogItem, pointId
   const part: PlacedItem = { id, catalogId: product.id, position: pose.position, rotation: pose.rotation }
   if (crossesBody({ ...state, project: { ...state.project!, items: [...state.project!.items, part] } }, id)) return { ok: false, reason: 'relief', message: 'urta il passaruota' }
   if (inside && fit.preview.warning) return { ok: false, reason: 'outside', message: 'esce dal vano' }
+  const height = own(state.itemSizes, product.id)?.[1] ?? 0
+  const hostHeight = own(state.itemSizes, host.catalogId)?.[1] ?? Infinity
+  if (inside && (part.position[1] < host.position[1] - WITHIN_HOST || part.position[1] + height > host.position[1] + hostHeight + WITHIN_HOST)) {
+    return { ok: false, reason: 'beyond', message: 'sporge oltre il supporto' }
+  }
   state.insertItems([part], fit.preview.joints.filter((joint) => joint.sourceItemId === id || joint.targetItemId === id))
   run.created.push(id)
   await ready(run, [], [id])

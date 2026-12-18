@@ -4,7 +4,7 @@ import dts from 'vite-plugin-dts'
 import { resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
-import { handleGenerate } from './server/shapeGenerator.ts'
+import { handleGenerate, isAiEnabled } from './server/shapeGenerator.ts'
 import type { ShapeGeneratorEnv } from './server/shapeGenerator.ts'
 
 /**
@@ -89,9 +89,12 @@ export default defineConfig(({ mode }) => {
       },
     }
   }
+  // Every variable, not only `VITE_*`: these stay on the server.
+  const env = loadEnv(mode, import.meta.dirname, '')
   return {
-    // Every variable, not only `VITE_*`: these stay on the server.
-    plugins: [react(), shapeApi(loadEnv(mode, import.meta.dirname, ''))],
+    plugins: [react(), shapeApi(env)],
+    // Only the switch reaches the page (`AI_ENABLED=false` hides the assistant), never the key.
+    define: { __AI_ENABLED__: JSON.stringify(isAiEnabled(env)) },
     // Demo output is kept out of `dist/`: that directory is the published
     // package (`files: ["dist"]`), and a demo build would otherwise overwrite
     // the library bundle with the SPA + all of `public/`.

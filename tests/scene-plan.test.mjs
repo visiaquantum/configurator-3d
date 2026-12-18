@@ -76,27 +76,30 @@ test('two side panels on the left anchor, mirrored at 1014, are filled with draw
   assert.ok(twin.mirrored && twin.constraints.some((constraint) => constraint.type === 'mirrorPair' && constraint.target === side.id && constraint.distance === 1.014))
   // Drawers one above the other, each on both panels: nobody typed a coordinate.
   const drawers = project.items.filter((item) => item.catalogId === 'kdw40436')
-  assert.equal(drawers.length, 8)
+  assert.equal(drawers.length, 7)
   assert.deepEqual(result.steps[3].itemIds.sort(), drawers.map((item) => item.id).sort())
   for (const drawer of drawers) {
     assert.deepEqual(jointsOfItem(project, drawer.id).map((joint) => joint.sourceItemId === drawer.id ? joint.targetItemId : joint.sourceItemId).sort(), [side.id, twin.id].sort())
   }
   const heights = drawers.map((item) => item.position[1]).sort((a, b) => a - b)
   heights.slice(1).forEach((height, index) => assert.ok(Math.abs(height - heights[index] - 0.144) < 1e-6, 'four holes apart'))
+  // None reaches below the floor or past the top of the panels.
+  const top = side.position[1] + editor.state().itemSizes.ysi03036[1]
+  assert.ok(heights[0] >= interior.min[1] && heights.at(-1) + editor.state().itemSizes.kdw40436[1] <= top + 0.002)
   assert.deepEqual(editor.errors(result), [])
-  assert.match(result.steps[3].message, /^8 × Cassetto KDW 40436/)
+  assert.match(result.steps[3].message, /^7 × Cassetto KDW 40436.*ai fori 2, 6, 10, 14, 18, 22, 26$/)
 })
 
 test('the whole run is one undo entry', async () => {
   const editor = editorFor()
   const before = editor.state().project
   const result = await editor.run(WALL)
-  assert.equal(result.created.length, 10)
+  assert.equal(result.created.length, 9)
   assert.equal(editor.state().past.length, 1)
   editor.state().undo()
   assert.deepEqual(editor.state().project, before)
   editor.state().redo()
-  assert.equal(editor.state().project.items.length, 10)
+  assert.equal(editor.state().project.items.length, 9)
   // A run that changes nothing leaves no entry.
   const idle = editorFor()
   const nothing = await idle.run([{ op: 'remove', item: 'nessuno' }])
@@ -109,8 +112,8 @@ test('over the wheel arch the holes it reaches stay free', async () => {
   const result = await editor.run(WALL)
   assert.ok(result.completed, result.steps.map((step) => step.message).join(' | '))
   const drawers = editor.state().project.items.filter((item) => item.catalogId === 'kdw40436')
-  assert.ok(drawers.length < 8 && drawers.length >= 4, `drawers: ${drawers.length}`)
-  assert.match(result.steps[3].message, /passaruota/)
+  assert.equal(drawers.length, 5)
+  assert.match(result.steps[3].message, /ai fori 10, 14, 18, 22, 26 \(i fori sopra il passaruota restano liberi\)/)
   // The lowest drawer clears the arch, 30 cm above the floor.
   const size = editor.state().itemSizes.kdw40436
   assert.ok(Math.min(...drawers.map((item) => item.position[1])) > relief.floor + 0.28, `${drawers.map((item) => item.position[1])} ${size}`)
@@ -127,7 +130,7 @@ test('on the right anchor the panel turns its front to the aisle and the pair st
   assert.match(result.steps[1].message, /fronte verso l’interno/)
   const anchor = iveco.anchors.find((entry) => entry.id === 'pavimento-dx')
   assert.ok(side.position[0] < anchor.position[0])
-  assert.equal(project.items.filter((item) => item.catalogId === 'kdw40436').length, 8)
+  assert.equal(project.items.filter((item) => item.catalogId === 'kdw40436').length, 7)
   assert.deepEqual(editor.errors(result), [])
   // A panel the plan turned itself keeps that turn.
   const kept = editorFor()
@@ -197,7 +200,7 @@ test('the default wait asks the scene for the models and goes on when they arriv
   const result = await runScenePlan(store, parseScenePlan(WALL))
   stop()
   assert.ok(result.completed, result.steps.map((step) => step.message).join(' | '))
-  assert.equal(store.getState().project.items.length, 10)
+  assert.equal(store.getState().project.items.length, 9)
   assert.deepEqual(store.getState().preloadProducts, [])
 })
 
@@ -215,7 +218,7 @@ test('the brief tells an author what the vehicle, the catalogue and the scene ho
   const placed = brief.items.find((item) => item.id === result.refs.fianco)
   assert.equal(placed.anchor, 'pavimento-sx')
   assert.equal(placed.twin, result.refs.gemello)
-  assert.equal(placed.joinedTo.length, 8)
+  assert.equal(placed.joinedTo.length, 7)
   assert.ok(JSON.stringify(brief).length < 20000, `brief: ${JSON.stringify(brief).length} characters`)
 })
 

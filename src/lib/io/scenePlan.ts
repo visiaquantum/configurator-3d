@@ -36,7 +36,7 @@ export const SceneActionSchema = z.discriminatedUnion('op', [
    * counted from the bottom (1 = lowest) among the holes that take the product.
    */
   z.object({ op: z.literal('hang'), ref: name.optional(), product: name, host: name, hole: z.number().int().min(1).max(200).optional(), point: name.optional(), side: side.optional() }),
-  /** Hang as many `product` as fit on the holes of `host`, one above the other; at most `count`. */
+  /** Hang as many `product` as fit on the holes of `host`, one above the other, within its height; at most `count`. */
   z.object({ op: z.literal('fill'), product: name, host: name, count: z.number().int().min(1).max(60).optional(), from: z.enum(['bottom', 'top']).optional(), side: side.optional() }),
   /** Join a part already in the scene by one of its points to a point of another part. */
   z.object({ op: z.literal('attach'), item: name, point: name, target: name, targetPoint: name }),

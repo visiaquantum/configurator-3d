@@ -7,7 +7,7 @@ import {
   validateConfiguration, configurationStatus, ShapeRecipeError,
 } from '../src/lib/index.ts'
 import * as commands from '../src/lib/scene/commands.ts'
-import { converse, fromRecipe, handleGenerate, toRecipe, ASSISTANT_LIMITS, MODEL_OUTPUT_SCHEMA } from '../server/shapeGenerator.ts'
+import { converse, fromRecipe, handleGenerate, isAiEnabled, toRecipe, ASSISTANT_LIMITS, MODEL_OUTPUT_SCHEMA } from '../server/shapeGenerator.ts'
 
 // Objects made of primitives: the recipe, its GLB, how a project carries it,
 // and the backend that talks with a language model about them (with a fake provider).
@@ -293,6 +293,9 @@ test('requests that cannot be served are refused without calling the provider, a
   assert.equal((await call({ body: { messages: [user('x'.repeat(ASSISTANT_LIMITS.text + 1))] } })).status, 400)
   assert.equal((await call({ body: { messages: Array.from({ length: ASSISTANT_LIMITS.turns + 1 }, () => user('x')) } })).status, 400)
   assert.equal((await call({ body: { messages: [{ role: 'assistant', text: 'y', recipe: { id: 'x', label: 'x', parts: [] } }, user('x')] } })).status, 400)
+  for (const off of ['false', 'FALSE', '0', 'off', ' no ']) assert.equal((await call({ body: { messages } }, { ...env, AI_ENABLED: off })).status, 404)
+  assert.equal(isAiEnabled({}), true)
+  assert.equal(isAiEnabled({ AI_ENABLED: 'true' }), true)
   assert.equal((await call({ body: { messages } }, { OPENAI_MODEL: 'm' })).status, 503)
   assert.match((await call({ body: { messages } }, { OPENAI_API_KEY: 'k' })).body.error, /OPENAI_MODEL/)
   assert.equal(none.calls.length, 0)

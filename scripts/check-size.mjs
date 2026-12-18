@@ -34,7 +34,11 @@ import { gzipSync } from 'node:zlib'
 // 97 → 100 kB: objects made of primitives (`shapeCatalogItem`): the recipe
 // schema, the geometry of each primitive with the body of revolution, the
 // GLB writer and the recipes a project saves and reopens with (2.8 kB).
-const BUDGET_KB = 100
+// 100 → 106 kB: the bundle had already grown to 103.1 kB without a raise
+// (measured with the next item's exports left out); scene plans add 1.8 kB:
+// the plan schema, `runScenePlan` (anchor, mirror, fill, hang, attach, cut
+// with the editor's commands, one undo entry) and `sceneBrief`.
+const BUDGET_KB = 106
 const bundle = new URL('../dist/configurator-3d.js', import.meta.url)
 const size = gzipSync(await readFile(bundle)).length / 1024
 console.log(`dist/configurator-3d.js: ${size.toFixed(1)} kB gzip (budget ${BUDGET_KB} kB)`)
