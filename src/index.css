@@ -55,6 +55,7 @@ html, body, #root {
 .app-category { margin-bottom: 20px; }
 .app-category summary { cursor: pointer; color: var(--cfg-text-secondary); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .65px; padding: 0 0 10px; user-select: none; }
 .app-category summary > span { float: right; color: var(--cfg-text-subtle); font-size: 11px; }
+.app-category-hint { display: block; margin: -4px 0 10px; color: var(--cfg-text-muted); font-size: 11px; }
 .app-product-list { display: grid; gap: 8px; }
 .app-shell kbd { padding: 1px 5px; border: 1px solid var(--cfg-line); border-radius: 4px; background: var(--cfg-surface-muted); color: var(--cfg-text-muted); font: 500 10px Inter, system-ui, sans-serif; white-space: nowrap; }
 .app-assistant-open { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 9px 11px; border: 1px dashed var(--cfg-accent-line); border-radius: 6px; background: var(--cfg-accent-soft); color: var(--cfg-accent); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }

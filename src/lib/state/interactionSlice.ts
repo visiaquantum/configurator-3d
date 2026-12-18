@@ -1,5 +1,5 @@
 import type { ValidationIssue } from '../types'
-import { endAttachment, gestureReset, readOnlyReset, selectionReset, seriesReset } from './reset'
+import { endAttachment, gestureReset, primitiveMenuReset, readOnlyReset, selectionReset, seriesReset } from './reset'
 import { selectSelectionIds } from './selectors'
 import type { DerivedState, GetState, InteractionActions, InteractionState, SetState } from './storeTypes'
 
@@ -22,6 +22,7 @@ export function createInteractionSlice(set: SetState, get: GetState): Interactio
     clipboard: null,
     seriesDraft: null,
     attachment: null,
+    primitiveMenu: null,
     interactionNotice: null,
     gizmoMode: 'translate',
     draggingItemId: null,
@@ -57,12 +58,17 @@ export function createInteractionSlice(set: SetState, get: GetState): Interactio
 
     setSeriesDraft: (draft) => set((state) => {
       if (!draft) return state.seriesDraft ? seriesReset : state
-      return state.readOnly ? state : { ...endAttachment(state), seriesDraft: draft }
+      return state.readOnly ? state : { ...endAttachment(state), ...primitiveMenuReset, seriesDraft: draft }
     }),
 
     setAttachment: (attachment) => set((state) => {
-      if (attachment) return state.readOnly ? {} : { attachment }
+      if (attachment) return state.readOnly ? {} : { attachment, ...primitiveMenuReset }
       return endAttachment(state)
+    }),
+
+    setPrimitiveMenu: (menu) => set((state) => {
+      if (!menu) return state.primitiveMenu ? primitiveMenuReset : state
+      return state.readOnly ? state : { ...endAttachment(state), primitiveMenu: menu }
     }),
 
     setGizmoMode: (m) => set({ gizmoMode: m }),
@@ -76,6 +82,7 @@ export function createInteractionSlice(set: SetState, get: GetState): Interactio
       ...endAttachment(state),
       ...gestureReset,
       ...seriesReset,
+      ...primitiveMenuReset,
       walkMode: v,
       ...(v ? { cameraProjection: 'perspective', cameraPreset: null, ...selectionReset } : {}),
     })),

@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react'
 
-export type IconName = 'cube' | 'link' | 'close' | 'arrow' | 'back' | 'focus' | 'rotate' | 'trash' | 'plus' | 'download' | 'save' | 'undo' | 'redo' | 'eye' | 'grid' | 'check' | 'search' | 'folder' | 'layers' | 'sun' | 'moon' | 'lock' | 'unlock' | 'copy' | 'paste' | 'series'
+export type IconName = 'cube' | 'link' | 'close' | 'arrow' | 'back' | 'focus' | 'rotate' | 'trash' | 'plus' | 'download' | 'save' | 'undo' | 'redo' | 'eye' | 'grid' | 'check' | 'search' | 'folder' | 'layers' | 'sun' | 'moon' | 'lock' | 'unlock' | 'copy' | 'paste' | 'series' | 'sphere'
 
 const paths: Record<IconName, React.ReactNode> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></>,
   moon: <path d="M20.5 14a9 9 0 0 1-10.5-10.5A9 9 0 1 0 20.5 14Z" />,
   cube: <><path d="m12 3 9 5v8l-9 5-9-5V8Z" /><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5" /></>,
+  sphere: <><circle cx="12" cy="12" r="9" /><path d="M3 12c0 2.5 4 4.5 9 4.5s9-2 9-4.5" /></>,
   link: <><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0) scale(.9 1)" /></>,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,

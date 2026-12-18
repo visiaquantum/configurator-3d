@@ -38,7 +38,10 @@ import { gzipSync } from 'node:zlib'
 // (measured with the next item's exports left out); scene plans add 1.8 kB:
 // the plan schema, `runScenePlan` (anchor, mirror, fill, hang, attach, cut
 // with the editor's commands, one undo entry) and `sceneBrief`.
-const BUDGET_KB = 106
+// 106 → 108 kB: boxes and spheres made from the scene's right-click menu
+// (size in cm and colour, placed on the floor or the wheel arch where the
+// menu was opened, saved as shape recipes), 2.6 kB with the menu and styles.
+const BUDGET_KB = 108
 const bundle = new URL('../dist/configurator-3d.js', import.meta.url)
 const size = gzipSync(await readFile(bundle)).length / 1024
 console.log(`dist/configurator-3d.js: ${size.toFixed(1)} kB gzip (budget ${BUDGET_KB} kB)`)

@@ -29,6 +29,14 @@ export interface CaptureRefs {
 
 export type GizmoMode = 'translate' | 'rotate'
 
+/** The right-click menu of a new box or sphere: where it shows over the scene and the floor point it was opened on. */
+export interface PrimitiveMenu {
+  /** Pixels from the scene's top-left corner. */
+  screen: [number, number]
+  /** World point of the cargo floor under the click; the object is placed there. */
+  point: [number, number, number]
+}
+
 export type CameraPreset = 'top' | 'front' | 'side' | 'perspective' | 'iso' | 'iso-front-left' | 'iso-back-right' | 'iso-back-left'
 export type CameraProjection = 'perspective' | 'orthographic'
 
@@ -117,6 +125,8 @@ export interface InteractionState {
   /** The series being prepared from the selection, previewed in the scene. */
   seriesDraft: SeriesDraft | null
   attachment: AttachmentInteraction | null
+  /** The right-click menu that makes a box or a sphere, when open. */
+  primitiveMenu: PrimitiveMenu | null
   interactionNotice: string | null
   /** Current gizmo mode for the selected item (TransformControls). */
   gizmoMode: GizmoMode
@@ -255,6 +265,8 @@ export interface InteractionActions {
   selectMany: (ids: string[]) => void
   setSeriesDraft: (draft: SeriesDraft | null) => void
   setAttachment: (interaction: AttachmentInteraction | null) => void
+  /** Open the menu of a new box or sphere (closing an attachment), or close it. */
+  setPrimitiveMenu: (menu: PrimitiveMenu | null) => void
   setGizmoMode: (m: GizmoMode) => void
   setDraggingItemId: (id: string | null) => void
   setDragClearance: (c: DragClearance | null) => void

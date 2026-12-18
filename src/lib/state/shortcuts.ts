@@ -35,13 +35,14 @@ export function handleShortcutKey(event: ShortcutKey & { target: EventTarget | n
 /**
  * The command a key press runs, or null. Pure, so the key map can be checked
  * without a DOM; the same store actions back the toolbar, inspector and ref.
- * An open attachment or series only listens to Esc; walk mode owns the keyboard.
+ * An open attachment, series or new-object menu only listens to Esc; walk mode owns the keyboard.
  */
-export function shortcutFor(key: ShortcutKey, state: Pick<ConfiguratorState, 'attachment' | 'walkMode' | 'selectedId'> & Partial<Pick<ConfiguratorState, 'seriesDraft'>>): Shortcut | null {
+export function shortcutFor(key: ShortcutKey, state: Pick<ConfiguratorState, 'attachment' | 'walkMode' | 'selectedId'> & Partial<Pick<ConfiguratorState, 'seriesDraft' | 'primitiveMenu'>>): Shortcut | null {
   const mod = key.metaKey || key.ctrlKey
   const k = key.key.toLowerCase()
   if (state.attachment) return key.key === 'Escape' ? { run: (s) => s.setAttachment(null), preventDefault: true } : null
   if (state.seriesDraft) return key.key === 'Escape' ? { run: (s) => s.setSeriesDraft(null), preventDefault: true } : null
+  if (state.primitiveMenu) return key.key === 'Escape' ? { run: (s) => s.setPrimitiveMenu(null), preventDefault: true } : null
   if (state.walkMode) return null
   if (mod && k === 'z') return { run: (s) => (key.shiftKey ? s.redo() : s.undo()), preventDefault: true }
   if (mod && k === 'y') return { run: (s) => s.redo(), preventDefault: true }

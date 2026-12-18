@@ -26,6 +26,20 @@ ${themeStyles}
 .cfg-menu-action { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 10px; background: transparent; color: var(--cfg-text-secondary); border: 0; border-radius: 8px; font-size: 13px !important; cursor: pointer; text-align: left; }
 .cfg-menu-action svg:last-child:not(:first-child) { margin-left: auto; }
 .cfg-menu-action:hover { background: var(--cfg-surface-hover); }
+.cfg-primitive-menu { width: 260px; padding: 14px 12px 12px; }
+.cfg-primitive-menu > strong, .cfg-primitive-menu > .cfg-eyebrow { padding: 0 0 8px; }
+.cfg-primitive-menu > strong { margin-bottom: 4px; }
+.cfg-primitive-menu .cfg-property-label { margin: 12px 0 6px; }
+.cfg-primitive-kind { display: flex; gap: 6px; }
+.cfg-primitive-kind button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cfg-primitive-kind button[aria-pressed=true] { color: var(--cfg-accent); border-color: var(--cfg-accent-line); background: var(--cfg-accent-soft); }
+.cfg-anchor-offset.cfg-primitive-size { grid-template-columns: repeat(3,1fr); }
+.cfg-anchor-offset.cfg-primitive-size.cfg-single { grid-template-columns: 1fr; }
+.cfg-primitive-color { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; color: var(--cfg-text-muted); font-size: 12px; }
+.cfg-primitive-color input { width: 44px; height: 26px; padding: 0; border: 1px solid var(--cfg-line); border-radius: 6px; background: transparent; cursor: pointer; }
+.cfg-primitive-menu .cfg-error-text { display: block; padding: 8px 0 0; }
+.cfg-primitive-actions { display: flex; gap: 6px; margin-top: 12px; }
+.cfg-primitive-actions button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .cfg-menu-label { display: block; padding: 10px 10px 2px; color: var(--cfg-text-muted); font-size: 11px; }
 .cfg-hole-side { display: flex; gap: 8px; margin: -8px 0 16px; }
 .cfg-hole-side button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }

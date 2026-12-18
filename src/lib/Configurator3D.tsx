@@ -4,6 +4,7 @@ import { Scene } from './scene/Scene'
 import { Inspector } from './ui/Inspector'
 import { AttachmentOverlay } from './ui/AttachmentOverlay'
 import { OperationPanel } from './ui/OperationPanel'
+import { PrimitiveMenu } from './ui/PrimitiveMenu'
 import { Toolbar } from './ui/Toolbar'
 import { ValidationPanel } from './ui/ValidationPanel'
 import { CatalogStatusBadge, ClearanceOverlay, Hints, ViewControls, WalkHint } from './ui/ViewControls'
@@ -60,6 +61,7 @@ function ConfiguratorContent({
   const attachment = useConfiguratorStore((s) => s.attachment)
   const attachmentStage = attachment?.stage
   const seriesOpen = useConfiguratorStore((s) => !!s.seriesDraft)
+  const primitiveMenuOpen = useConfiguratorStore((s) => !!s.primitiveMenu)
   const validationIssues = useConfiguratorStore((s) => s.validationIssues)
   const loadingCatalog = useConfiguratorStore((s) => s.loadingCatalog)
   const catalogError = useConfiguratorStore((s) => s.catalogError)
@@ -242,6 +244,7 @@ function ConfiguratorContent({
       <style>{configuratorStyles}</style>
       <Scene project={project} environmentUrl={environmentUrl} theme={theme} />
       <AttachmentOverlay panel={false} />
+      <PrimitiveMenu />
       {showOperationPanel && <OperationPanel />}
       <div className="cfg-inspector-column" style={inspectorColumnStyle}>
         {showInspector && <Inspector readOnly={readOnly} />}
@@ -261,7 +264,7 @@ function ConfiguratorContent({
         <CatalogStatusBadge text={`Manifest: ${manifestError}`} tone="error" />
       )}
       {showToolbar && <Toolbar readOnly={readOnly} onSave={onSave} />}
-      {!attachment && !project.items.length && <div className="cfg-empty-hint">Aggiungi un componente dal catalogo per iniziare</div>}
+      {!attachment && !primitiveMenuOpen && !project.items.length && <div className="cfg-empty-hint">Aggiungi un componente dal catalogo, o un cubo o una sfera con il tasto destro</div>}
     </div>
   )
 }

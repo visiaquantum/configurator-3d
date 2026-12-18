@@ -17,6 +17,9 @@ export function endAttachment(state: ConfiguratorState): Partial<ConfiguratorSta
 /** A series being prepared refers to the project it was drafted on. */
 export const seriesReset = { seriesDraft: null } satisfies Partial<ConfiguratorState>
 
+/** The menu of a new box or sphere points at a floor of the scene it was opened on. */
+export const primitiveMenuReset = { primitiveMenu: null } satisfies Partial<ConfiguratorState>
+
 /** Nothing selected, alone or together. */
 export const selectionReset = { selectedId: null, selectedIds: [] } satisfies Partial<ConfiguratorState>
 
@@ -34,6 +37,7 @@ export function projectChangeReset(state: ConfiguratorState): Partial<Configurat
     ...gestureReset,
     ...seriesReset,
     ...selectionReset,
+    ...primitiveMenuReset,
     interactionNotice: null,
     walkMode: false,
     validationIssues: [],
@@ -53,10 +57,10 @@ export const enclosureChangeReset = {
 
 /** Read-only mode: no edit may stay open. Selection and view stay. */
 export function readOnlyReset(state: ConfiguratorState): Partial<ConfiguratorState> {
-  return { ...endAttachment(state), ...gestureReset, ...seriesReset }
+  return { ...endAttachment(state), ...gestureReset, ...seriesReset, ...primitiveMenuReset }
 }
 
 /** Undo/redo: the restored project may not contain what was selected. */
 export function historyStepReset(state: ConfiguratorState): Partial<ConfiguratorState> {
-  return { ...endAttachment(state), ...seriesReset, ...selectionReset, interactionNotice: null }
+  return { ...endAttachment(state), ...seriesReset, ...selectionReset, ...primitiveMenuReset, interactionNotice: null }
 }
